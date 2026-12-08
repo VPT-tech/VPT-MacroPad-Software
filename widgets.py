@@ -2847,19 +2847,22 @@ class SettingsDialog(QDialog):
         self.btn_flash.clicked.connect(self.flash_board)
         layout.addWidget(self.btn_flash)
 
-        lbl_sa = QLabel("Профіль, що працює без програми (зберігається в макропаді):")
+        lbl_sa = QLabel("З якого профілю макропад стартує без програми:")
         lbl_sa.setStyleSheet(f"color: {TEXT_MAIN}; font-size: 12px;")
         lbl_sa.setWordWrap(True)
         layout.addWidget(lbl_sa)
         self.combo_standalone = QComboBox()
         self.combo_standalone.setStyleSheet(f"QComboBox {{ background: #111; color: #fff; border: 1px solid #333; border-radius: 5px; padding: 6px 8px; font-size: 13px; }} QComboBox:hover {{ border: 1px solid {ACCENT}; }}")
+        self.combo_standalone.addItem("Останній вибраний", -1)
         for i, prof in enumerate(main.config.get("PROFILES", [])):
             self.combo_standalone.addItem(f"{i + 1}. {prof.get('name', 'Профіль')}", i)
-        self.combo_standalone.setCurrentIndex(main.standalone_profile_index())
+        self.combo_standalone.setCurrentIndex(main.standalone_profile_setting() + 1)
         self.combo_standalone.currentIndexChanged.connect(
             lambda _: main.set_standalone_profile(self.combo_standalone.currentData()))
-        self.combo_standalone.setToolTip("Дії, яким потрібна програма (макроси, мут мікрофона, профілі),\n"
-                                         "без неї не працюють — решта виконується самою платою.")
+        self.combo_standalone.setToolTip(
+            "Прошивка 1.3+: у пам'яті макропада зберігаються перші 8 профілів, макроси і Smart Dial —\n"
+            "без програми працює все, що не потребує ПК (запуск програм, мікшер, мут мікрофона, YouTube).\n"
+            "Старіша прошивка зберігає лише цей один профіль.")
         layout.addWidget(self.combo_standalone)
 
         # --- Поточний профіль

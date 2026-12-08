@@ -17,7 +17,8 @@ from utils import get_app_path, get_foreground_exe
 
 # Версія протоколу, яку запитує програма (прошивка відповідає PROTO_OK:<n>:FW=<версія>).
 # v2: прошивка позначає апаратно виконані події суфіксом ":HW".
-HOST_PROTO_VERSION = 2
+# v3 (прошивка ≥ 1.3): уся конфігурація (до 8 профілів, макроси, Smart Dial) зберігається в платі.
+HOST_PROTO_VERSION = 3
 
 # Браузер дозволяє БУДЬ-ЯКОМУ сайту відкрити WebSocket на localhost, тому сервер приймає
 # лише розширення браузера та сторінки YouTube (якщо розширення підключається з content script).
@@ -277,11 +278,12 @@ class SerialThread(QThread):
     # (рядок події, версія протоколу, на якій її отримано)
     macro_signal = Signal(str, int)
     status_signal = Signal(str, str)
-    # (підключено, версія протоколу, версія прошивки, причина останнього ресету плати: "" | "WDT")
-    link_signal = Signal(bool, int, str, str)
+    # (підключено, версія протоколу, версія прошивки, причина останнього ресету плати: "" | "WDT",
+    #  можливості плати v3: {"P": профілів у пам'яті, "M": байт макросів, "C": активний профіль})
+    link_signal = Signal(bool, int, str, str, object)
 
     # Службові відповіді прошивки, які не є подіями кнопок
-    _CONTROL_PREFIXES = ("PONG_VPT_MACROPAD", "EEPROM_SAVED", "PROTO_OK:")
+    _CONTROL_PREFIXES = ("PONG_VPT_MACROPAD", "EEPROM_SAVED", "CFG_SAVED", "PROTO_OK:")
 
     def __init__(self):
         super().__init__()
@@ -293,6 +295,7 @@ class SerialThread(QThread):
         self.proto = 1
         self.fw_version = ""
         self.reset_reason = ""
+        self.caps = {}
 
     @property
     def is_connected(self):
@@ -329,7 +332,7 @@ class SerialThread(QThread):
         self._connected = False
         self.clear_queue()
         if was:
-            self.link_signal.emit(False, self.proto, self.fw_version, "")
+            self.link_signal.emit(False, self.proto, self.fw_version, "", {})
 
     @staticmethod
     def _readline(conn):
@@ -337,8 +340,9 @@ class SerialThread(QThread):
 
     def _handshake(self, port_device):
         """Відкриває порт і перевіряє, що це саме VPT MacroPad.
-        Повертає (conn, proto, fw, reset_reason, early_lines)."""
-        temp_conn = serial.Serial(port_device, 115200, timeout=0.35, write_timeout=0.5)
+        Повертає (conn, proto, fw, reset_reason, caps, early_lines)."""
+        # write_timeout з запасом: повна конфігурація плати (v3) — кілька КБ за раз
+        temp_conn = serial.Serial(port_device, 115200, timeout=0.35, write_timeout=2.0)
         try:
             temp_conn.dtr = False
             temp_conn.rts = False
@@ -364,10 +368,10 @@ class SerialThread(QThread):
                     break
             if not found_pong:
                 temp_conn.close()
-                return None, 1, "", "", []
+                return None, 1, "", "", {}, []
 
             # Узгодження версії протоколу. Стара прошивка мовчки ігнорує PROTO:x → лишаємось на v1.
-            proto, fw, rst, early = 1, "", "", []
+            proto, fw, rst, caps, early = 1, "", "", {}, []
             temp_conn.write(f"PROTO:{HOST_PROTO_VERSION}\n".encode())
             temp_conn.flush()
             deadline = time.time() + 0.4
@@ -386,10 +390,15 @@ class SerialThread(QThread):
                             fw = p[3:]
                         elif p.startswith("RST="):
                             rst = p[4:]
+                        elif len(p) > 2 and p[1] == "=" and p[0] in "PMC":
+                            try:
+                                caps[p[0]] = int(p[2:])
+                            except ValueError:
+                                pass
                     break
                 if not line.startswith(self._CONTROL_PREFIXES):
                     early.append(line)
-            return temp_conn, proto, fw, rst, early
+            return temp_conn, proto, fw, rst, caps, early
         except Exception:
             try: temp_conn.close()
             except Exception: pass
@@ -422,7 +431,7 @@ class SerialThread(QThread):
                     if not (is_vpt or is_rp2040):
                         continue
                     try:
-                        c, proto, fw, rst, early = self._handshake(port.device)
+                        c, proto, fw, rst, caps, early = self._handshake(port.device)
                     except Exception:
                         continue
                     if c is None:
@@ -431,11 +440,12 @@ class SerialThread(QThread):
                     self.proto = proto
                     self.fw_version = fw
                     self.reset_reason = rst
+                    self.caps = dict(caps)
                     last_rx_or_ping = time.time()
                     awaiting_pong = False
                     self.clear_queue()
                     self._connected = True
-                    self.link_signal.emit(True, proto, fw, rst)
+                    self.link_signal.emit(True, proto, fw, rst, dict(caps))
                     self.status_signal.emit("<font color='#00ff66'>●</font> Підключено", "#00ff66")
                     for line in early:
                         self.macro_signal.emit(line, proto)

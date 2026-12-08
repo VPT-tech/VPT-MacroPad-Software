@@ -90,6 +90,8 @@ async function main() {
 
     // 1. Розширення підключилось до програми з origin chrome-extension:// і назвало свою версію
     await waitFor(() => bridge.clients === 1, 'extension connects to the app');
+    // "hello" з версією приходить окремим повідомленням одразу після з'єднання
+    await waitFor(() => bridge.versions !== '-', 'extension says hello').catch(() => {});
     const version = JSON.parse(fs.readFileSync(path.join(EXT_DIR, 'manifest.json'), 'utf8')).version;
     check(bridge.versions === version, `hello carries version ${version}, got "${bridge.versions}"`);
     check(bridge.rejected.length === 0, 'extension origin is accepted');

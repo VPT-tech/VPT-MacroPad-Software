@@ -380,7 +380,7 @@ class ActionExecutor(QObject):
             self._stop_timer(self._hold_timers, key)
             profiles = self.app.config.get("PROFILES", [])
             if 0 <= prev_idx < len(profiles):
-                self.app.request_profile_switch(prev_idx, from_hotkey=True, is_temp_hold=False)
+                self.app.request_profile_switch(prev_idx, from_hotkey=True, is_temp_hold=False, persist=False)
             return
 
         if is_pressed:
@@ -628,7 +628,7 @@ class ActionExecutor(QObject):
                 if is_released and key in self._temp_profile_holds:
                     prev_idx = self._temp_profile_holds.pop(key)
                     if 0 <= prev_idx < len(profiles):
-                        self.app.request_profile_switch(prev_idx, from_hotkey=True, is_temp_hold=False)
+                        self.app.request_profile_switch(prev_idx, from_hotkey=True, is_temp_hold=False, persist=False)
 
             # 3. ЗВИЧАЙНІ КЛАВІШІ ТА КОМБІНАЦІЇ
             elif act.startswith("HOTKEY:"):

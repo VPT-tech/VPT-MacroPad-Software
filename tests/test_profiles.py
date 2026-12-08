@@ -4,6 +4,7 @@ import re
 
 import pytest
 
+from board_sync import profile_to_board_specs
 from config import (BUILTIN_PRESETS, action_to_hid_spec, profile_to_hw_specs, profile_button_triggers,
                     HW_BUTTON_IDS)
 from conftest import ROOT
@@ -53,22 +54,36 @@ def test_numpad_layout_matches_a_real_numpad():
     assert action_to_hid_spec("HOTKEY:num 0") == specs["ENC_1_SW:TAP"]
 
 
-def _firmware_default_table():
+def _firmware_default_tables():
+    """Таблиці профілів "з коробки" з прошивки: [{"BTN_1:TAP": spec, ..., "ENC_1:0:L": spec}, ...]."""
     src = open(FW, encoding="utf-8").read()
-    btn = re.search(r"DEFAULT_BUTTON_SPECS\[NUM_BTNS\]\[3\] = \{(.*?)\n\};", src, re.S).group(1)
-    enc = re.search(r"DEFAULT_ENCODER_SPECS\[NUM_ENC\]\[2\] = \{(.*?)\n\};", src, re.S).group(1)
-    rows = [re.findall(r'"([^"]+)"', line) for line in btn.splitlines() if '"' in line]
-    erows = [re.findall(r'"([^"]+)"', line) for line in enc.splitlines() if '"' in line]
-    table = {}
-    for bid, row in zip(HW_BUTTON_IDS, rows):
-        table.update({f"{bid}:TAP": row[0], f"{bid}:DTAP": row[1], f"{bid}:HOLD": row[2]})
-    for i, row in enumerate(erows, 1):
-        table.update({f"ENC_{i}_L": row[0], f"ENC_{i}_R": row[1]})
-    return table
+    btn = re.search(r"DEFAULT_BUTTON_SPECS\[DEFAULT_PROFILE_COUNT\]\[NUM_BTNS\]\[3\] = \{(.*?)\n\};", src, re.S).group(1)
+    enc = re.search(r"DEFAULT_ENCODER_SPECS\[DEFAULT_PROFILE_COUNT\]\[NUM_ENC\]\[2\] = \{(.*?)\n\};", src, re.S).group(1)
+    btn_specs = re.findall(r'"([^"]+)"', btn)
+    enc_specs = re.findall(r'"([^"]+)"', enc)
+    n = len(btn_specs) // 36
+    assert len(btn_specs) == 36 * n and len(enc_specs) == 6 * n
+    tables = []
+    for p in range(n):
+        t = {}
+        rows = btn_specs[p * 36:(p + 1) * 36]
+        for k, bid in enumerate(HW_BUTTON_IDS):
+            t.update({f"{bid}:TAP": rows[3 * k], f"{bid}:DTAP": rows[3 * k + 1], f"{bid}:HOLD": rows[3 * k + 2]})
+        erows = enc_specs[p * 6:(p + 1) * 6]
+        for i in range(3):
+            t.update({f"ENC_{i + 1}:0:L": erows[2 * i], f"ENC_{i + 1}:0:R": erows[2 * i + 1]})
+        tables.append(t)
+    return tables
 
 
-def test_firmware_built_in_profile_equals_app_profile_1():
-    """Нова плата з коробки поводиться так само, як після підключення програми з профілем «Медіа»."""
-    fw = _firmware_default_table()
-    assert len(fw) == 42
-    assert fw == profile_to_hw_specs(BUILTIN_PRESETS["Медіа"], standalone=True)
+def test_firmware_built_in_profiles_equal_app_profiles():
+    """Нова плата з коробки має ті самі 3 профілі, що й програма, — і без програми поводиться так само."""
+    tables = _firmware_default_tables()
+    assert len(tables) == len(BUILTIN_PRESETS) == 3
+    for fw, prof in zip(tables, BUILTIN_PRESETS.values()):
+        specs, counts = profile_to_board_specs(prof)
+        # кнопки ("BTN_1:TAP") і режим 0 крутилок ("ENC_1:0:L"); решта режимів Smart Dial порожні
+        app = {k: v for k, v in specs.items() if k.count(":") == 1 or k.split(":")[1] == "0"}
+        assert all(v == "NONE" for k, v in specs.items() if k not in app)
+        assert fw == app, prof["name"]
+        assert counts == {"ENC_1": 1, "ENC_2": 1, "ENC_3": 1}

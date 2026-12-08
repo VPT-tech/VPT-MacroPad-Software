@@ -40,7 +40,7 @@ class FakeApp:
     def is_enc_dir_hw_handled(self, base, is_r):
         return False
 
-    def request_profile_switch(self, idx, from_hotkey=False, is_temp_hold=False):
+    def request_profile_switch(self, idx, from_hotkey=False, is_temp_hold=False, persist=True):
         self.profile_switches.append((idx, is_temp_hold))
         self.active_profile_idx = idx
 

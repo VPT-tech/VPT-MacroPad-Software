@@ -5,6 +5,7 @@ __pycache__/
 tests/firmware_sim/test_firmware
 tests/firmware_sim/fw_stdio
 tests/firmware_sim/fw_stdio_legacy
+tests/firmware_sim/fw_stdio_v12
 # збірки
 build/
 dist/

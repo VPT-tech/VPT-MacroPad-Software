@@ -190,12 +190,23 @@ def test_settings_standalone_profile_and_defaults(window, monkeypatch):
     w = window
     SettingsDialog.check_autostart = lambda self: False
     d = SettingsDialog(w)
-    assert d.combo_standalone.count() == len(w.config["PROFILES"])
-    assert d.combo_standalone.currentIndex() == 0
-    d.combo_standalone.setCurrentIndex(1)
-    assert w.standalone_profile_index() == 1 and w.config["standalone_profile"] == 1
+    # типово плата стартує з останнього вибраного профілю
+    assert d.combo_standalone.count() == len(w.config["PROFILES"]) + 1
+    assert d.combo_standalone.currentIndex() == 0 and d.combo_standalone.currentData() == -1
+    assert w.standalone_profile_setting() == -1
+    w.switch_profile(2)
+    assert w.standalone_profile_index() == 2 and w.config["last_profile"] == 2
+    w.switch_profile(1, persist=False)                 # автоперемикання не запам'ятовується
+    assert w.standalone_profile_index() == 2
+    w.switch_profile(0)
 
-    # видалення профілю зсуває номер профілю "без програми"
+    # закріплений стартовий профіль
+    d.combo_standalone.setCurrentIndex(2)
+    assert w.standalone_profile_index() == 1 and w.config["standalone_profile"] == 1
+    w.switch_profile(2)
+    assert w.standalone_profile_index() == 1
+
+    # видалення профілю зсуває номер стартового профілю
     w.delete_profile(0)
     assert w.standalone_profile_index() == 0
     assert w.config["PROFILES"][0]["name"] == "NumPad"
@@ -206,3 +217,4 @@ def test_settings_standalone_profile_and_defaults(window, monkeypatch):
     d.restore_defaults()
     assert [p["name"] for p in w.config["PROFILES"]] == ["Медіа", "NumPad", "Офіс і браузер"]
     assert w.active_profile_idx == 0 and w.standalone_profile_index() == 0
+    assert w.standalone_profile_setting() == -1

@@ -2,8 +2,8 @@
 #include <cstring>
 #include <cstdint>
 struct MockEEPROM {
-  uint8_t flash[512];
-  uint8_t ram[512];
+  uint8_t flash[4096];
+  uint8_t ram[4096];
   int commits = 0;
   bool dirty = false;
   MockEEPROM() { memset(flash, 0xFF, sizeof(flash)); memset(ram, 0xFF, sizeof(ram)); }

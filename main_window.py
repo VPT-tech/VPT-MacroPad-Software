@@ -29,6 +29,8 @@ from utils import win_key_event, win_hotkey, get_app_path
 from threads import AudioScannerThread, SerialThread, WebSocketServerThread, MutePollerThread, ActiveWindowThread
 from widgets import *
 from action_executor import ActionExecutor
+from board_sync import (BOARD_MAX_PROFILES, TEMP_PROFILE, build_board_image, board_image_commands,
+                        profile_enc_modes, profile_to_board_hex)
 import icons
 from icons import ICON_COLOR, ICON_MUTED, ICON_ACCENT, ICON_DANGER
 import html
@@ -87,7 +89,7 @@ class RightPanel(QFrame):
 
 class MacroPadPro(QMainWindow):
     osd_signal = Signal(str, str, float, str, bool, str)
-    profile_switch_signal = Signal(int, bool, bool)
+    profile_switch_signal = Signal(int, bool, bool, bool)
 
     def __init__(self):
         super().__init__()
@@ -107,6 +109,12 @@ class MacroPadPro(QMainWindow):
         # Синхронізація з платою: що вже відправлено (тіньова копія) + відкладений flush
         self._hw_shadow = {}
         self._eeprom_specs = None   # що програма востаннє записала у флеш плати (профіль "без програми")
+        # Прошивка ≥ 1.3 (протокол v3): тіньова копія пам'яті плати та її поточного стану
+        self._board_image = None    # профілі, макроси, стартовий профіль — як у флеші плати
+        self._board_cur = None      # активний профіль на платі (255 — тимчасовий)
+        self._board_temp_hex = None
+        self._board_enc = [None, None, None]
+        self.board_caps = {}
         self.device_connected = False
         self.hw_proto = 1
         self.fw_version = ""
@@ -174,9 +182,10 @@ class MacroPadPro(QMainWindow):
         self.update_timer.timeout.connect(self.run_silent_update_check)
         self.update_timer.start(86400000)
 
-    def request_profile_switch(self, idx, from_hotkey=False, is_temp_hold=False):
-        """Потокобезпечний запит на перемикання профілю з будь-якого потоку."""
-        self.profile_switch_signal.emit(int(idx), bool(from_hotkey), bool(is_temp_hold))
+    def request_profile_switch(self, idx, from_hotkey=False, is_temp_hold=False, persist=True):
+        """Потокобезпечний запит на перемикання профілю з будь-якого потоку.
+        persist=False — тимчасове перемикання (шар, повернення з шару), яке не запам'ятовується."""
+        self.profile_switch_signal.emit(int(idx), bool(from_hotkey), bool(is_temp_hold), bool(persist))
 
     def trigger_osd(self, mode, title, val=0.0, icon_text="volume", is_danger=False, app_exe=""):
         self.osd_signal.emit(mode, title, float(val), icon_text, bool(is_danger), app_exe or "")
@@ -224,19 +233,46 @@ class MacroPadPro(QMainWindow):
             return profile_to_hw_specs({})
         return profile_to_hw_specs(profiles[self.active_profile_idx], enc_mode_indices=self.enc_mode_indices)
 
-    # ---- профіль "без програми": зберігається у флеші плати і працює, коли програма не запущена
-    def standalone_profile_index(self):
+    # ---- стартовий профіль плати (з якого вона працює без програми)
+    def standalone_profile_setting(self):
+        """-1 — останній вибраний профіль (типово), інакше — номер закріпленого профілю."""
         profiles = self.config.get("PROFILES", [])
         try:
-            idx = int(self.config.get("standalone_profile", 0))
+            idx = int(self.config.get("standalone_profile", -1))
+        except (TypeError, ValueError):
+            idx = -1
+        if idx < 0 or not profiles:
+            return -1
+        return min(idx, len(profiles) - 1)
+
+    def last_profile_index(self):
+        profiles = self.config.get("PROFILES", [])
+        try:
+            idx = int(self.config.get("last_profile", 0))
         except (TypeError, ValueError):
             idx = 0
         return max(0, min(idx, len(profiles) - 1)) if profiles else 0
 
+    def standalone_profile_index(self):
+        """Профіль, з якого плата стартує без програми."""
+        sa = self.standalone_profile_setting()
+        return sa if sa >= 0 else self.last_profile_index()
+
     def set_standalone_profile(self, idx):
-        self.config["standalone_profile"] = int(idx)
+        self.config["standalone_profile"] = int(idx) if idx is not None else -1
         self.save_config()
         self.sync_hardware_bindings(immediate=True)
+
+    def compute_board_image(self):
+        """Пам'ять плати v3: перші 8 профілів, макроси, стартовий профіль."""
+        profiles = self.config.get("PROFILES", [])
+        stored = min(len(profiles), BOARD_MAX_PROFILES)
+        start = self.standalone_profile_index()
+        if start >= stored:
+            # Останній вибраний профіль не вміщається в плату — лишаємо попередній стартовий
+            start = (self._board_image or {}).get("active", 0)
+        return build_board_image(profiles, self.config.get("MACROS", {}), start,
+                                 fixed_start=self.standalone_profile_setting() >= 0)
 
     def compute_standalone_specs(self):
         profiles = self.config.get("PROFILES", [])
@@ -266,6 +302,9 @@ class MacroPadPro(QMainWindow):
         st = getattr(self, 'serial_thread', None)
         if st is None or not self.device_connected:
             return  # після підключення буде повна синхронізація
+        if self.hw_proto >= 3:
+            st.send_commands(self._board_sync_cmds())
+            return
         cmds = []
         standalone = self.compute_standalone_specs()
         if standalone != self._eeprom_specs:
@@ -277,30 +316,89 @@ class MacroPadPro(QMainWindow):
         cmds += self._diff_cmds(self.compute_hw_specs())
         st.send_commands(cmds)
 
+    def _board_sync_cmds(self):
+        """v3: команди, що приводять плату у відповідність до програми. Флеш перезаписується
+        лише коли змінилось те, що в ньому зберігається (профілі, макроси, стартовий профіль)."""
+        img = self.compute_board_image()
+        old = self._board_image
+        cmds = board_image_commands(img, old)
+        if cmds:
+            cmds.append("CFG_SAVE")
+        count_changed = old is None or old.get("count") != img["count"]
+        self._board_image = img
+
+        # Поточний стан плати: активний профіль і режими Smart Dial (лише в пам'яті)
+        profiles = self.config.get("PROFILES", [])
+        idx = self.active_profile_idx if 0 <= self.active_profile_idx < len(profiles) else 0
+        prof = profiles[idx] if profiles else {}
+        board_idx = idx if idx < img["count"] else TEMP_PROFILE
+        if board_idx == TEMP_PROFILE:
+            temp_hex = profile_to_board_hex(prof, img["macro_ids"])
+            if temp_hex != self._board_temp_hex:
+                cmds.append(f"CFG_TEMP:{temp_hex}")
+                self._board_temp_hex = temp_hex
+        if count_changed or board_idx != self._board_cur:
+            cmds.append(f"PROFILE:{board_idx}:0")
+            # прошивка скидає режими Smart Dial при зміні профілю; при зміні кількості — невідомо
+            self._board_enc = [None] * 3 if count_changed else (
+                [0, 0, 0] if board_idx != self._board_cur else self._board_enc)
+            self._board_cur = board_idx
+        modes_idx = self.enc_mode_indices
+        for e in range(3):
+            base = f"ENC_{e + 1}"
+            modes = profile_enc_modes(prof, base)
+            m = modes_idx.get(base, 0) % len(modes) if modes else 0
+            if self._board_enc[e] != m:
+                cmds.append(f"ENC_MODE:{e}:{m}")
+                self._board_enc[e] = m
+        return cmds
+
+    def _reset_board_shadow(self):
+        self._hw_shadow.clear()
+        self._eeprom_specs = None
+        self._board_image = None
+        self._board_cur = None
+        self._board_temp_hex = None
+        self._board_enc = [None, None, None]
+
     def restore_board_standalone(self):
         """Перед виходом: плата переходить на профіль "без програми" — як після перепідключення.
         Інакше в її пам'яті лишаються прив'язки, яким потрібна програма."""
         st = getattr(self, 'serial_thread', None)
         if st is None or not self.device_connected:
             return
+        if self.hw_proto >= 3:
+            # Усе вже у флеші плати (CFG_SAVE після кожної зміни) — дописуємо незавершене
+            # і повертаємо плату до стартового профілю
+            self._hw_sync_timer.stop()
+            cmds = self._board_sync_cmds()
+            cmds.append("LOAD_EEPROM")
+            st.send_commands(cmds)
+            log.info("board returned to its start profile before exit")
+            return
         cmds = self._diff_cmds(self.compute_standalone_specs())
         cmds.append("LOAD_EEPROM")   # прошивка ≥1.2 перечитає флеш; стара мовчки ігнорує
         st.send_commands(cmds)
         log.info("board switched to the standalone profile before exit")
 
-    def on_link_changed(self, connected, proto, fw_version, reset_reason=""):
+    def on_link_changed(self, connected, proto, fw_version, reset_reason="", caps=None):
         self.device_connected = bool(connected)
         self.hw_proto = proto
         self.fw_version = fw_version
+        self.board_caps = dict(caps or {})
         if connected:
             log.info("board connected: firmware %s, protocol v%s%s", fw_version or "<=1.0", proto,
                      ", reset by watchdog" if reset_reason == "WDT" else "")
-            self._hw_shadow.clear()
-            self._eeprom_specs = None   # флеш перезаписується при кожному підключенні (без змін — без стирання)
+            self._reset_board_shadow()   # повна синхронізація (без змін — флеш не стирається)
             self._hw_sync_timer.stop()
+            if proto >= 3:
+                self._adopt_board_profile(self.board_caps.get("C"))
             self._flush_hw_sync()
             fw = fw_version or "≤ 1.0"
             tip = f"Прошивка: {fw}  •  протокол v{proto}"
+            if proto >= 3:
+                n = min(len(self.config.get("PROFILES", [])), BOARD_MAX_PROFILES)
+                tip += f"\nУ пам'яті макропада: {n} з {BOARD_MAX_PROFILES} профілів, макроси, Smart Dial"
             if reset_reason == "WDT":
                 # Апаратний watchdog перезапустив плату після зависання. Прив'язки вже
                 # відновлено повною синхронізацією вище — лише повідомляємо користувача.
@@ -315,11 +413,31 @@ class MacroPadPro(QMainWindow):
             self.lbl_status.setToolTip(tip)
         else:
             log.info("board disconnected")
-            self._hw_shadow.clear()
+            self._reset_board_shadow()
             self.lbl_status.setToolTip("")
             # Плата зникла під час утримання кнопки — відпускаємо все, що тримає ПК
             self.executor.on_device_disconnected()
             self.clear_hw_highlights()
+
+    def _adopt_board_profile(self, board_cur):
+        """Якщо профіль перемикали на самій платі (без програми), програма підхоплює його —
+        щоб після підключення все було так, як користувач лишив на макропаді."""
+        profiles = self.config.get("PROFILES", [])
+        try:
+            board_cur = int(board_cur)
+        except (TypeError, ValueError):
+            return
+        stored = min(len(profiles), BOARD_MAX_PROFILES)
+        if not (0 <= board_cur < stored) or board_cur == self.active_profile_idx:
+            return
+        if self.standalone_profile_setting() >= 0:
+            return   # стартовий профіль закріплено — плата завжди стартує з нього
+        if getattr(self, 'is_in_auto_profile', False) or self.executor._temp_profile_holds:
+            return   # зараз активний профіль програми (автоперемикання / шар)
+        if self.active_profile_idx >= stored:
+            return   # профіль понад 8 обрано в програмі — плата його не знає
+        log.info("adopting profile %d selected on the board", board_cur)
+        self.switch_profile(board_cur, from_hotkey=True)
 
     @staticmethod
     def _fmt_time(sec):
@@ -577,12 +695,12 @@ class MacroPadPro(QMainWindow):
                     self.fallback_profile_idx = self.active_profile_idx
 
                 self.is_in_auto_profile = True
-                self.switch_profile(target_idx, from_hotkey=True)
+                self.switch_profile(target_idx, from_hotkey=True, persist=False)
         else:
             if getattr(self, 'is_in_auto_profile', False):
                 fallback = getattr(self, 'fallback_profile_idx', 0)
                 if fallback < len(profiles) and fallback != self.active_profile_idx:
-                    self.switch_profile(fallback, from_hotkey=True)
+                    self.switch_profile(fallback, from_hotkey=True, persist=False)
                 self.is_in_auto_profile = False
 
     def cleanup_threads(self):
@@ -887,6 +1005,9 @@ class MacroPadPro(QMainWindow):
             from widgets import ProfileWidget
             w = ProfileWidget(i, prof["name"], self, self.profiles_container)
             w.clicked.connect(self.switch_profile)
+            if i >= BOARD_MAX_PROFILES:
+                w.setToolTip(f"Працює лише з програмою: у пам'яті макропада зберігаються "
+                             f"перші {BOARD_MAX_PROFILES} профілів")
             self.profiles_layout.addWidget(w, alignment=Qt.AlignmentFlag.AlignRight)
             self.ui_profiles.append(w)
             if i == self.active_profile_idx:
@@ -916,7 +1037,8 @@ class MacroPadPro(QMainWindow):
     def restore_default_profiles(self):
         """Замінює всі профілі стандартними (Медіа, NumPad, Офіс і браузер)."""
         self.config["PROFILES"] = [copy.deepcopy(p) for p in BUILTIN_PRESETS.values()]
-        self.config["standalone_profile"] = 0
+        self.config["standalone_profile"] = -1
+        self.config["last_profile"] = 0
         self._enc_mode_by_prof.clear()
         self.active_profile_idx = 0
         self.is_in_auto_profile = False
@@ -1051,8 +1173,11 @@ class MacroPadPro(QMainWindow):
         # Збережені індекси "повернення" теж зсуваються
         fb = getattr(self, 'fallback_profile_idx', 0)
         self.fallback_profile_idx = fb - 1 if fb > idx else (0 if fb == idx else fb)
-        sa = self.standalone_profile_index()
-        self.config["standalone_profile"] = sa - 1 if sa > idx else (0 if sa == idx else sa)
+        sa = self.standalone_profile_setting()
+        if sa >= 0:
+            self.config["standalone_profile"] = sa - 1 if sa > idx else (0 if sa == idx else sa)
+        lp = self.last_profile_index()
+        self.config["last_profile"] = lp - 1 if lp > idx else (0 if lp == idx else lp)
         self.executor._temp_profile_holds = {
             k: (v - 1 if v > idx else v) for k, v in self.executor._temp_profile_holds.items() if v != idx
         }
@@ -1070,11 +1195,15 @@ class MacroPadPro(QMainWindow):
             self.refresh_profiles_ui()
             self.switch_profile(idx)
 
-    def switch_profile(self, idx, from_hotkey=False, is_temp_hold=False):
+    def switch_profile(self, idx, from_hotkey=False, is_temp_hold=False, persist=True):
         profiles = self.config.get("PROFILES", [])
         if not (0 <= idx < len(profiles)):
             return
         self.active_profile_idx = idx
+        if persist and not is_temp_hold and self.config.get("last_profile") != idx:
+            # Вибраний вручну профіль: з нього стартують програма і плата (без програми)
+            self.config["last_profile"] = idx
+            self.save_config()
         for i, w in enumerate(self.ui_profiles):
             w.set_active(i == idx)
         self.refresh_pad_dots()
@@ -1531,7 +1660,7 @@ class MacroPadPro(QMainWindow):
         self.btn_main_help.clicked.connect(self.show_main_info)
 
         self.refresh_profiles_ui()
-        self.switch_profile(0)
+        self.switch_profile(self.last_profile_index())   # профіль, вибраний минулого разу
         self.switch_tab("Система")
         QTimer.singleShot(50, self.update_dynamic_layout)
 
