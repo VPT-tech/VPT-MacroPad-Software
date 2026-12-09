@@ -1,0 +1,709 @@
+<!doctype html>
+<html lang="uk">
+<head>
+<meta charset="utf-8">
+<title>VPT | Pad — Інструкція користувача</title>
+<!--
+  Джерело інструкції assets/manual.pdf. Після змін:
+    python tools/manual_screenshots.py   (знімки екрана, якщо змінився інтерфейс)
+    node tools/build_manual.cjs          (PDF з номерами сторінок у змісті)
+-->
+<style>
+  /* Inter (OFL, fonts/OFL.txt) — TrueType-шрифти вбудовуються в PDF як звичайний текст */
+  @font-face { font-family: "InterPDF"; font-weight: 400; font-style: normal; src: url("fonts/inter-latin-400-normal.woff2") format("woff2"); unicode-range: U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+2074,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD; }
+  @font-face { font-family: "InterPDF"; font-weight: 400; font-style: normal; src: url("fonts/inter-cyrillic-400-normal.woff2") format("woff2"); unicode-range: U+0301,U+0400-045F,U+0490-0491,U+04B0-04B1,U+2116; }
+  @font-face { font-family: "InterPDF"; font-weight: 500; font-style: normal; src: url("fonts/inter-latin-500-normal.woff2") format("woff2"); unicode-range: U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+2074,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD; }
+  @font-face { font-family: "InterPDF"; font-weight: 500; font-style: normal; src: url("fonts/inter-cyrillic-500-normal.woff2") format("woff2"); unicode-range: U+0301,U+0400-045F,U+0490-0491,U+04B0-04B1,U+2116; }
+  @font-face { font-family: "InterPDF"; font-weight: 600; font-style: normal; src: url("fonts/inter-latin-600-normal.woff2") format("woff2"); unicode-range: U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+2074,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD; }
+  @font-face { font-family: "InterPDF"; font-weight: 600; font-style: normal; src: url("fonts/inter-cyrillic-600-normal.woff2") format("woff2"); unicode-range: U+0301,U+0400-045F,U+0490-0491,U+04B0-04B1,U+2116; }
+  @font-face { font-family: "InterPDF"; font-weight: 700; font-style: normal; src: url("fonts/inter-latin-700-normal.woff2") format("woff2"); unicode-range: U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+2074,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD; }
+  @font-face { font-family: "InterPDF"; font-weight: 700; font-style: normal; src: url("fonts/inter-cyrillic-700-normal.woff2") format("woff2"); unicode-range: U+0301,U+0400-045F,U+0490-0491,U+04B0-04B1,U+2116; }
+  @font-face { font-family: "InterPDF"; font-weight: 800; font-style: normal; src: url("fonts/inter-latin-800-normal.woff2") format("woff2"); unicode-range: U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+2074,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD; }
+  @font-face { font-family: "InterPDF"; font-weight: 800; font-style: normal; src: url("fonts/inter-cyrillic-800-normal.woff2") format("woff2"); unicode-range: U+0301,U+0400-045F,U+0490-0491,U+04B0-04B1,U+2116; }
+  @page { size: A4; margin: 15mm 15mm 17mm 15mm; }
+  :root {
+    --ink: #1b2026; --sub: #5b6672; --line: #dde3e8; --accent: #008ea3; --accent-bg: #e6f8fb;
+    --warn: #b86e00; --ok: #198754; --dark: #0b0d10;
+  }
+  * { box-sizing: border-box; }
+  html { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  body { font-family: "InterPDF", "DejaVu Sans", sans-serif; font-size: 10.2pt; line-height: 1.5; color: var(--ink);
+         margin: 0; font-feature-settings: "cv11", "ss01"; }
+  h1, h2, h3 { line-height: 1.2; color: #0d1115; }
+  h2 { font-size: 19pt; margin: 0 0 10pt; padding-top: 2pt; break-after: avoid; position: relative; }
+  h2 .n { color: var(--accent); margin-right: 8pt; }
+  h3 { font-size: 12.5pt; margin: 14pt 0 5pt; break-after: avoid; position: relative; }
+  p { margin: 0 0 7pt; }
+  ul, ol { margin: 0 0 8pt; padding-left: 16pt; }
+  li { margin-bottom: 3pt; }
+  b, strong { font-weight: 650; }
+  a { color: var(--accent); text-decoration: none; }
+  .chapter { break-before: page; }
+  .keep { break-inside: avoid; }
+  .lead { font-size: 11pt; color: #2a323b; }
+  .muted { color: var(--sub); }
+  kbd { font-family: "InterPDF", "DejaVu Sans", sans-serif; font-size: 8.8pt; font-weight: 600; border: 1px solid #c6ced6; border-bottom-width: 2px;
+        border-radius: 4px; padding: 0 4px; background: #f6f8fa; white-space: nowrap; }
+  .ui { font-weight: 650; }
+
+  figure { margin: 8pt 0 12pt; break-inside: avoid; }
+  figure img { display: block; max-width: 100%; border-radius: 7px; border: 1px solid #1d232a; }
+  figure.plain img { border: none; border-radius: 0; }
+  figure.center img { margin: 0 auto; }
+  figcaption { font-size: 8.8pt; color: var(--sub); margin-top: 4pt; }
+  .w100 { width: 100%; } .w80 { width: 80%; } .w70 { width: 70%; } .w60 { width: 60%; } .w50 { width: 50%; } .w45 { width: 45%; } .w40 { width: 40%; } .w35 { width: 35%; }
+  .row { display: flex; gap: 14pt; align-items: flex-start; break-inside: avoid; }
+  .row > * { flex: 1; min-width: 0; }
+  .row.flow { break-inside: auto; }
+  .row > figure { margin-top: 0; }
+  .col-img { flex: 0 0 40%; }
+  .col-img-s { flex: 0 0 32%; }
+
+  .note, .tip, .warn { border-radius: 7px; padding: 7pt 10pt; margin: 8pt 0 10pt; break-inside: avoid; font-size: 9.6pt; }
+  .tip { background: var(--accent-bg); border-left: 3px solid var(--accent); }
+  .note { background: #f3f5f7; border-left: 3px solid #9aa6b2; }
+  .warn { background: #fff5e6; border-left: 3px solid var(--warn); }
+  .tip b:first-child, .note b:first-child, .warn b:first-child { margin-right: 4pt; }
+
+  table { border-collapse: collapse; width: 100%; margin: 6pt 0 10pt; font-size: 9.4pt; break-inside: avoid; }
+  th, td { text-align: left; vertical-align: top; padding: 4pt 6pt; border-bottom: 1px solid var(--line); }
+  th { font-weight: 650; color: #39424c; background: #f3f6f8; }
+  td.k { white-space: nowrap; font-weight: 600; }
+  .dot { display: inline-block; width: 8pt; height: 8pt; border-radius: 50%; vertical-align: -1pt; margin-right: 3pt; border: 1px solid #9aa6b2; }
+  .d-tap { background: #fff; } .d-dtap { background: #ffaa00; border-color: #ffaa00; } .d-hold { background: #b366ff; border-color: #b366ff; }
+  .d-ok { background: var(--ok); border-color: var(--ok); } .d-pc { background: #ffaa00; border-color: #ffaa00; }
+
+  .legend { counter-reset: none; list-style: none; padding: 0; columns: 2; column-gap: 18pt; }
+  .legend li { break-inside: avoid; padding-left: 22pt; position: relative; margin-bottom: 5pt; }
+  .legend .m { position: absolute; left: 0; top: 0; width: 15pt; height: 15pt; border-radius: 50%; background: #00e5ff;
+               color: #041014; font-weight: 700; font-size: 8.5pt; text-align: center; line-height: 15pt; }
+  .steps { list-style: none; padding: 0; counter-reset: st; }
+  .steps > li { counter-increment: st; padding-left: 24pt; position: relative; margin-bottom: 6pt; }
+  .steps > li::before { content: counter(st); position: absolute; left: 0; top: 0; width: 16pt; height: 16pt; border-radius: 50%;
+                        background: #00e5ff; color: #041014; font-weight: 700; font-size: 8.5pt; text-align: center; line-height: 16pt; }
+
+  /* обкладинка */
+  .cover { height: 263mm; display: flex; flex-direction: column; justify-content: space-between; }
+  .cover .brand { font-size: 44pt; font-weight: 800; color: #00b8cf; letter-spacing: -0.5pt; margin: 30mm 0 2mm; }
+  .cover .title { font-size: 22pt; font-weight: 600; margin: 0 0 4mm; }
+  .cover .subtitle { font-size: 11.5pt; color: var(--sub); max-width: 130mm; }
+  .cover img { width: 100%; border-radius: 10px; border: 1px solid #1d232a; }
+  .cover .meta { font-size: 9pt; color: var(--sub); }
+
+  /* зміст */
+  .toc h2 { margin-bottom: 14pt; }
+  .toc ol { list-style: none; padding: 0; margin: 0; }
+  .toc li { margin: 0; }
+  .toc a { display: flex; align-items: baseline; color: var(--ink); padding: 3.4pt 0; }
+  .toc .t { font-weight: 600; }
+  .toc .num { color: var(--accent); width: 20pt; font-weight: 700; }
+  .toc .fill { flex: 1; border-bottom: 1px dotted #b8c2cc; margin: 0 6pt; transform: translateY(-3pt); }
+  .toc .pg { min-width: 14pt; text-align: right; font-variant-numeric: tabular-nums; color: var(--sub); }
+  .toc .sub a { padding: 1.6pt 0 1.6pt 20pt; font-size: 9.3pt; color: #36404a; }
+  .toc .sub .t { font-weight: 500; }
+
+  /* позначки для визначення сторінок (лише перший прохід збирання) */
+  .pm { position: absolute; left: 0; top: 0; font-size: 1px; color: #fff; }
+  body.final .pm { display: none; }
+</style>
+</head>
+<body>
+
+<!-- ======================================================= обкладинка -->
+<section class="cover">
+  <div>
+    <div class="brand">VPT | Pad</div>
+    <div class="title">Інструкція користувача</div>
+    <div class="subtitle">Як налаштувати макропад: кнопки, крутилки, профілі, макроси, робота без програми та відповіді
+      на часті питання.</div>
+  </div>
+  <img src="img/main.png" alt="Головне вікно програми">
+  <div class="meta">Програма VPT | Pad для Windows · прошивка макропада 1.3 і новіша</div>
+</section>
+
+<!-- ======================================================= зміст -->
+<section class="toc chapter">
+  <h2>Зміст</h2>
+  <ol>
+    <li><a href="#s1"><span class="num">1</span><span class="t">Знайомство з VPT | Pad</span><span class="fill"></span><span class="pg" data-for="s1"></span></a></li>
+    <li><a href="#s2"><span class="num">2</span><span class="t">Перший запуск і підключення</span><span class="fill"></span><span class="pg" data-for="s2"></span></a></li>
+    <li><a href="#s3"><span class="num">3</span><span class="t">Головне вікно</span><span class="fill"></span><span class="pg" data-for="s3"></span></a></li>
+    <li><a href="#s4"><span class="num">4</span><span class="t">Як призначити дію на кнопку</span><span class="fill"></span><span class="pg" data-for="s4"></span></a></li>
+    <li class="sub"><a href="#s4-triggers"><span class="t">Клік, подвійний клік, утримання</span><span class="fill"></span><span class="pg" data-for="s4-triggers"></span></a></li>
+    <li><a href="#s5"><span class="num">5</span><span class="t">Енкодери (крутилки) і Smart Dial</span><span class="fill"></span><span class="pg" data-for="s5"></span></a></li>
+    <li><a href="#s6"><span class="num">6</span><span class="t">Бібліотека дій</span><span class="fill"></span><span class="pg" data-for="s6"></span></a></li>
+    <li class="sub"><a href="#s6-system"><span class="t">Система</span><span class="fill"></span><span class="pg" data-for="s6-system"></span></a></li>
+    <li class="sub"><a href="#s6-media"><span class="t">Медіа, YouTube, мікрофон, гучність програм</span><span class="fill"></span><span class="pg" data-for="s6-media"></span></a></li>
+    <li class="sub"><a href="#s6-keys"><span class="t">Клавіатура і введення тексту</span><span class="fill"></span><span class="pg" data-for="s6-keys"></span></a></li>
+    <li class="sub"><a href="#s6-launch"><span class="t">Запуск програм, сайтів і груп</span><span class="fill"></span><span class="pg" data-for="s6-launch"></span></a></li>
+    <li><a href="#s7"><span class="num">7</span><span class="t">Макроси</span><span class="fill"></span><span class="pg" data-for="s7"></span></a></li>
+    <li><a href="#s8"><span class="num">8</span><span class="t">Профілі</span><span class="fill"></span><span class="pg" data-for="s8"></span></a></li>
+    <li><a href="#s9"><span class="num">9</span><span class="t">Робота без програми</span><span class="fill"></span><span class="pg" data-for="s9"></span></a></li>
+    <li><a href="#s10"><span class="num">10</span><span class="t">Налаштування</span><span class="fill"></span><span class="pg" data-for="s10"></span></a></li>
+    <li><a href="#s11"><span class="num">11</span><span class="t">Екранний індикатор, трей, оновлення</span><span class="fill"></span><span class="pg" data-for="s11"></span></a></li>
+    <li><a href="#s12"><span class="num">12</span><span class="t">Розширення YouTube для браузера</span><span class="fill"></span><span class="pg" data-for="s12"></span></a></li>
+    <li><a href="#s13"><span class="num">13</span><span class="t">Підказки в програмі</span><span class="fill"></span><span class="pg" data-for="s13"></span></a></li>
+    <li><a href="#s14"><span class="num">14</span><span class="t">Часті питання і проблеми</span><span class="fill"></span><span class="pg" data-for="s14"></span></a></li>
+    <li><a href="#s15"><span class="num">15</span><span class="t">Стандартні профілі</span><span class="fill"></span><span class="pg" data-for="s15"></span></a></li>
+  </ol>
+  <div class="tip" style="margin-top:18pt"><b>Порада.</b> Пункти змісту клікабельні, а ліворуч у програмі перегляду PDF
+    є панель закладок з тими самими розділами. Шукати слово в тексті — <kbd>Ctrl</kbd>+<kbd>F</kbd>.</div>
+</section>
+
+<!-- ======================================================= 1 -->
+<section class="chapter">
+  <h2 id="s1"><span class="pm">@@s1@@</span><span class="n">1</span>Знайомство з VPT | Pad</h2>
+  <p class="lead">VPT | Pad — макропад з <b>9 кнопками</b> і <b>3 енкодерами</b> (крутилками, які ще й натискаються).
+    Кожній кнопці та крутилці можна призначити будь-яку дію: комбінацію клавіш, гучність, запуск програми,
+    керування YouTube, макрос тощо.</p>
+  <p>Налаштування робиться в програмі <b>VPT | Pad</b> для Windows. Вона ж виконує дії, яких сам пристрій зробити
+    не може (запуск програм, гучність окремих програм, YouTube, введення тексту).</p>
+
+  <h3>Два режими роботи</h3>
+  <table>
+    <tr><th style="width:30%">Режим</th><th>Що працює</th></tr>
+    <tr><td class="k">З програмою</td><td>Усе: усі дії, будь-яка кількість профілів, екранний індикатор (OSD),
+      автоперемикання профілів за активною програмою.</td></tr>
+    <tr><td class="k">Без програми</td><td>Макропад працює як звичайна USB-клавіатура: клавіші й комбінації, медіаклавіші,
+      гучність, прокрутка, перемикання профілів і прості макроси. У пам'яті пристрою зберігаються перші
+      <b>8 профілів</b>. Детальніше — розділ <a href="#s9">9</a>.</td></tr>
+  </table>
+
+  <h3>Що є на пристрої</h3>
+  <div class="row">
+    <div>
+      <ul>
+        <li><b>Кнопки 1–9</b> — сітка 3×3 (нумерація зліва направо, згори донизу). На кожну — до трьох дій:
+          клік, подвійний клік і утримання.</li>
+        <li><b>Енкодери 1–3</b> — праворуч від кнопок, згори донизу. В енкодера чотири «зони»: натискання,
+          поворот ліворуч, поворот праворуч і сама крутилка (розділ <a href="#s5">5</a>).</li>
+        <li><b>Профілі</b> — окремі набори призначень (наприклад, «Медіа», «NumPad», «Офіс»). Перемикаються
+          з програми або кнопкою на самому макропаді.</li>
+      </ul>
+    </div>
+    <figure class="col-img"><img src="img/hover_button.png" alt="Макет макропада"><figcaption>Макет у програмі
+      повторює пристрій: 9 кнопок і 3 енкодери.</figcaption></figure>
+  </div>
+</section>
+
+<!-- ======================================================= 2 -->
+<section class="chapter">
+  <h2 id="s2"><span class="pm">@@s2@@</span><span class="n">2</span>Перший запуск і підключення</h2>
+  <ol class="steps">
+    <li><b>Встановіть і запустіть програму VPT | Pad.</b> Після встановлення вона з'являється в меню «Пуск».</li>
+    <li><b>Підключіть макропад USB-кабелем.</b> Драйвери не потрібні: Windows бачить його як клавіатуру й мишу.
+      Вгорі програми статус зміниться на <span class="ui"><span class="dot d-ok"></span>Підключено</span>.</li>
+    <li><b>Пройдіть покрокові підказки.</b> При першому запуску програма сама покаже, де що знаходиться
+      (близько хвилини). Пропустити можна будь-коли, а повернутися — кнопкою <span class="ui">?</span> вгорі.</li>
+    <li><b>Спробуйте стандартні профілі.</b> Програма вже має три готові профілі — «Медіа», «NumPad» і
+      «Офіс і браузер» (розділ <a href="#s15">15</a>). Можна користуватися одразу або змінити під себе.</li>
+  </ol>
+
+  <h3>Стан підключення</h3>
+  <table>
+    <tr><th style="width:32%">Що написано вгорі</th><th>Що це означає</th></tr>
+    <tr><td class="k"><span class="dot" style="background:#888"></span>Пошук…</td><td>Програма щойно запустилась і шукає макропад.</td></tr>
+    <tr><td class="k"><span class="dot d-ok"></span>Підключено</td><td>Усе гаразд. Зміни одразу записуються в пам'ять макропада.</td></tr>
+    <tr><td class="k"><span class="dot" style="background:#ff3366;border-color:#ff3366"></span>Відключено</td>
+      <td>Макропад не знайдено — див. розділ <a href="#s14">14</a>. Налаштовувати можна й так: усе запишеться,
+        щойно пристрій підключиться.</td></tr>
+  </table>
+
+  <h3>Програма працює у фоні</h3>
+  <p>Хрестик <b>не закриває</b> програму, а ховає її в трей (значок біля годинника) — інакше дії, яким потрібна
+    програма, перестали б працювати. Відкрити вікно — клік по значку, повністю закрити — правий клік →
+    <span class="ui">Вихід</span>. Щоб програма запускалась сама, увімкніть <span class="ui">Запускати разом з
+    Windows</span> у налаштуваннях.</p>
+  <div class="note"><b>Значка не видно?</b> Windows ховає нові значки під стрілкою <b>˄</b> біля годинника.
+    Його можна перетягнути на панель завдань, щоб він був завжди на виду.</div>
+</section>
+
+<!-- ======================================================= 3 -->
+<section class="chapter">
+  <h2 id="s3"><span class="pm">@@s3@@</span><span class="n">3</span>Головне вікно</h2>
+  <figure><img src="img/main_annotated.png" alt="Головне вікно з номерами"></figure>
+  <ul class="legend">
+    <li><span class="m">1</span><b>Налаштування</b> — автозапуск, OSD, стартовий профіль, прошивка (розділ <a href="#s10">10</a>).</li>
+    <li><span class="m">2</span><b>Довідка</b> — покрокові підказки й ця інструкція.</li>
+    <li><span class="m">3</span><b>Стан підключення</b> макропада.</li>
+    <li><span class="m">4</span><b>Вкладки</b> бібліотеки дій: Система, Медіа, Клавіатура, Запуск, Макроси.</li>
+    <li><span class="m">5</span><b>Список дій</b> вибраної вкладки. Наведіть курсор — побачите пояснення.</li>
+    <li><span class="m">6</span><b>Режим натискання</b>: клік, подвійний клік чи утримання.</li>
+    <li><span class="m">7</span><b>Призначити</b> — зберегти вибрану дію на вибрану кнопку.</li>
+    <li><span class="m">8</span><b>Макет макропада</b>: 9 кнопок і 3 енкодери. Клік — вибрати, правий клік — меню.</li>
+    <li><span class="m">9</span><b>Профілі</b>: клік — увімкнути, «+» — новий, правий клік — меню профілю.</li>
+  </ul>
+  <div class="tip"><b>Точки на кнопках</b> показують, що призначено:
+    <span class="dot d-tap"></span>клік, <span class="dot d-dtap"></span>подвійний клік,
+    <span class="dot d-hold"></span>утримання. Бірюзова точка — перемикання профілю. Кнопка без точок — порожня.</div>
+</section>
+
+<!-- ======================================================= 4 -->
+<section class="chapter">
+  <h2 id="s4"><span class="pm">@@s4@@</span><span class="n">4</span>Як призначити дію на кнопку</h2>
+  <figure class="center"><img class="w70" src="img/assign_steps.png" alt="Призначення дії: кнопка, дія, Призначити" style="margin:0 auto"></figure>
+  <ol class="steps">
+    <li><b>Клікніть кнопку на макеті</b> — вона підсвітиться. Для енкодера клікніть потрібну зону (розділ <a href="#s5">5</a>).</li>
+    <li><b>Виберіть дію</b> у списку ліворуч. Під кнопками режимів з'явиться підсумок, напр.
+      <i>«Кнопка 2 [Клік] → Копіювати (CTRL+C)»</i>.</li>
+    <li><b>Натисніть «Призначити».</b> Кнопка напише «Збережено» — дія вже працює і записана в пам'ять макропада.</li>
+  </ol>
+  <p><b>Ще швидше — перетягніть.</b> Дію зі списку можна просто перетягнути мишею на кнопку макета. Якщо дія туди не
+    підходить (наприклад, «гучність» на звичайну кнопку), кнопка блимне червоним і підкаже, куди її перетягнути.</p>
+  <p><b>Порядок не важливий:</b> можна спершу вибрати дію, а потім кнопку. Клік по порожньому місцю скасовує вибір.</p>
+  <p><b>Перевірити, що призначено:</b> наведіть курсор на кнопку макета — підказка покаже всі її дії.
+    <b>Видалити дію:</b> правий клік по кнопці → <span class="ui">Видалити призначення</span>.</p>
+
+  <h3 id="s4-triggers"><span class="pm">@@s4-triggers@@</span>Клік, подвійний клік, утримання</h3>
+  <div class="row">
+    <div>
+      <p>Одна кнопка може виконувати до трьох різних дій. Перед вибором дії вкажіть, на що реагувати:</p>
+      <ul>
+        <li><span class="dot d-tap"></span><b>Клік</b> — звичайне натискання.</li>
+        <li><span class="dot d-dtap"></span><b>Подвійний</b> — два швидкі натискання (протягом ≈ 0,2 с).</li>
+        <li><span class="dot d-hold"></span><b>Утримання</b> — натиснути й тримати ≈ 0,3 с.</li>
+      </ul>
+    </div>
+    <figure class="col-img"><img src="img/triggers.png" alt="Перемикач Клік / Подвійний / Утримання"></figure>
+  </div>
+  <div class="note"><b>Чому клік іноді спрацьовує з малою затримкою?</b> Якщо на кнопці є дія на подвійний клік,
+    макропад після першого натискання ≈ 0,2 с чекає, чи не буде другого. Без подвійного кліку затримки немає.</div>
+
+</section>
+
+<!-- ======================================================= 5 -->
+<section class="chapter">
+  <h2 id="s5"><span class="pm">@@s5@@</span><span class="n">5</span>Енкодери (крутилки) і Smart Dial</h2>
+  <figure class="plain center"><img class="w60" src="img/encoder_zones.png" alt="Зони енкодера" style="margin:0 auto"></figure>
+  <table>
+    <tr><th style="width:26%">Зона на макеті</th><th>Що робить</th><th style="width:30%">Які дії підходять</th></tr>
+    <tr><td class="k">Натискання<br><span class="muted">(верхня дуга)</span></td><td>Натискання на крутилку — як звичайна кнопка,
+      теж з кліком, подвійним кліком і утриманням.</td><td>Будь-які дії для кнопок.</td></tr>
+    <tr><td class="k">Поворот ліворуч / праворуч<br><span class="muted">(бокові зони)</span></td><td>Дія виконується на кожен
+      «клац» повороту в цей бік. Напр. <kbd>←</kbd> / <kbd>→</kbd> або «Скасувати» / «Повторити».</td><td>Дії для кнопок
+      (клавіші, комбінації, медіа).</td></tr>
+    <tr><td class="k">Крутилка<br><span class="muted">(центр)</span></td><td>Одна дія на обидва напрямки: гучність,
+      прокрутка, масштаб, яскравість, перемотка.</td><td>Лише дії «для крутилки» (позначені в списках, напр.
+      «Загальна гучність системи», «Прокрутка сторінки»).</td></tr>
+  </table>
+  <p>Бокові зони й центр можна поєднувати — при повороті спрацює і те, і інше. Чим швидше крутити, тим більший крок,
+    тож довгу сторінку чи відео можна прогорнути одним рухом.</p>
+
+  <h3>Smart Dial — кілька режимів на одній крутилці</h3>
+  <div class="row flow">
+    <div>
+      <p>Одна крутилка може по черзі бути гучністю, прокруткою, масштабом тощо:</p>
+      <ol class="steps">
+        <li>Призначте на центр енкодера перший режим, як звичайно.</li>
+        <li>Виберіть у списку ще одну дію для крутилки, клікніть <b>правою кнопкою</b> по центру енкодера →
+          <span class="ui">Додати «…» у Smart Dial</span>. Повторіть для інших режимів.</li>
+        <li>Режими перемикаються натисканням цього ж енкодера: якщо на ньому ще нічого не було, програма сама призначить
+          туди <span class="ui">Зміна режиму крутилки</span>. Інакше призначте цю дію (вкладка «Система») на натискання вручну.</li>
+      </ol>
+      <p>Тепер кожне натискання перемикає режим, а екранний індикатор показує, який увімкнено. Прибрати зайві режими:
+        правий клік по центру → <span class="ui">Очистити додаткові режими крутилки</span>. Без програми макропад
+        пам'ятає перші 4 режими.</p>
+    </div>
+    <figure class="col-img"><img src="img/smart_dial_menu.png" alt="Меню центру енкодера"><figcaption>Правий клік по
+      центру енкодера, коли вибрано дію для крутилки.</figcaption></figure>
+  </div>
+</section>
+
+<!-- ======================================================= 6 -->
+<section class="chapter">
+  <h2 id="s6"><span class="pm">@@s6@@</span><span class="n">6</span>Бібліотека дій</h2>
+  <p>Усі дії зібрані у п'яти вкладках ліворуч. Наведіть курсор на будь-яку дію — підказка пояснить, що вона робить і чи
+    працює <b>без програми</b> (<span class="dot d-ok"></span>зелена позначка) або лише коли
+    <b>програма запущена</b> (<span class="dot d-pc"></span>помаранчева).</p>
+  <figure class="center"><img class="w70" src="img/hover_action.png" alt="Пояснення до дії при наведенні" style="margin:0 auto"></figure>
+
+  <h3 id="s6-system"><span class="pm">@@s6-system@@</span>Система</h3>
+  <div class="row">
+    <figure class="col-img-s"><img src="img/tab_system.png" alt="Вкладка Система"></figure>
+    <div>
+      <p><b>Управління профілями</b></p>
+      <ul>
+        <li><b>Наступний / Попередній профіль</b> — по колу.</li>
+        <li><b>Перейти на вибраний профіль</b> — спершу виберіть профіль у списку над кнопкою.</li>
+        <li><b>Утримувати профіль (Shift / Fn-шар)</b> — поки кнопку тримаєте, діє вибраний профіль; відпустили —
+          повертається попередній. Зручно для «другого шару» кнопок.</li>
+      </ul>
+      <p><b>Розумні дії для енкодерів</b> — дії для крутилки: яскравість монітора, прокрутка, масштаб,
+        перемотка таймлайну (<kbd>←</kbd>/<kbd>→</kbd>), розмір пензля (<kbd>[</kbd>/<kbd>]</kbd>), історія дій
+        (<kbd>Ctrl</kbd>+<kbd>Z</kbd>/<kbd>Ctrl</kbd>+<kbd>Y</kbd>) і <b>Зміна режиму крутилки</b> для Smart Dial.</p>
+      <p><b>Системні функції</b> — диспетчер завдань, згорнути всі вікна, знімок екрана («Ножиці»), блокування ПК,
+        режим сну.</p>
+      <div class="note"><b>Яскравість:</b> з програмою змінюється яскравість усіх моніторів (якщо монітор підтримує
+        DDC/CI — зазвичай увімкнено в меню монітора), без програми — лише екрана ноутбука.</div>
+    </div>
+  </div>
+
+  <h3 id="s6-media"><span class="pm">@@s6-media@@</span>Медіа, YouTube, мікрофон, гучність програм</h3>
+  <div class="row">
+    <figure class="col-img-s"><img src="img/tab_media.png" alt="Вкладка Медіа"></figure>
+    <div>
+      <p><b>Глобальне управління</b> — працює з будь-яким плеєром (Spotify, браузер, плеєр Windows): пауза /
+        відтворення, наступний і попередній трек, гучність системи (кнопками або крутилкою), вимкнути звук.</p>
+      <p><b>YouTube</b> — пауза, перемотка на 1/3/5/10 с, наступне й попереднє відео, гучність і швидкість плеєра,
+        субтитри, режим кінотеатру, лайк, на початок; для крутилки — перемотка, гучність, швидкість. Потрібне розширення
+        для браузера (розділ <a href="#s12">12</a>); кнопка <span class="ui">?</span> біля заголовка показує, чи воно підключене.</p>
+      <p><b>Мікрофон</b> — вимикає мікрофон одразу в усіх програмах (Discord, Zoom, Teams…). Коли мікрофон вимкнено,
+        кнопка на макеті позначається червоним.</p>
+    </div>
+  </div>
+  <div class="row" style="margin-top:6pt">
+    <figure class="col-img-s"><img src="img/tab_media_mixer.png" alt="Гучність окремих програм"></figure>
+    <div>
+      <p><b>Гучність окремих програм</b> (мікшер):</p>
+      <ol class="steps">
+        <li>Запустіть потрібну програму (гру, Discord, браузер) — так, щоб вона відтворювала звук.</li>
+        <li>Виберіть її у списку. Якщо її там немає — натисніть кнопку оновлення праворуч від списку.</li>
+        <li>Призначте <span class="ui">Зміна гучності</span> на крутилку або <span class="ui">Вимкнути звук</span> на кнопку.</li>
+      </ol>
+      <p>Так можна, наприклад, приглушити гру, не чіпаючи голос у Discord.</p>
+    </div>
+  </div>
+
+  <h3 id="s6-keys"><span class="pm">@@s6-keys@@</span>Клавіатура і введення тексту</h3>
+  <p><b>Віртуальна клавіатура</b> — для будь-якої комбінації клавіш. Натисніть
+    <span class="ui">Віртуальна клавіатура</span>, клацніть клавіші по черзі (напр. <kbd>Ctrl</kbd>, <kbd>Shift</kbd>,
+    <kbd>S</kbd>) — угорі з'явиться «Ваша комбінація». Далі виберіть кнопку макета й натисніть «Призначити».
+    Є клавіші <kbd>F13</kbd>–<kbd>F24</kbd> (зручні для гарячих клавіш у програмах), цифровий блок, кнопки миші.
+    <span class="ui">Очистити</span> — почати комбінацію заново.</p>
+  <figure><img src="img/virtual_keyboard.png" alt="Віртуальна клавіатура"></figure>
+  <div class="row">
+    <div>
+      <p><b>Гарячі клавіші (базові)</b> — копіювати, вставити, вирізати, скасувати, виділити все, зберегти, закрити вікно.</p>
+      <p><b>Швидке введення тексту</b> — впишіть текст (підпис, адресу, шаблон відповіді) і натисніть
+        <span class="ui">Додати</span>. Текст з'явиться у списку нижче — його призначають як звичайну дію. Вводиться будь-якою
+        мовою, незалежно від розкладки, з емодзі.</p>
+      <div class="note"><b>Комбінації працюють за фізичними клавішами:</b> <kbd>Ctrl</kbd>+<kbd>C</kbd> спрацює і з
+        українською розкладкою.</div>
+    </div>
+    <figure class="col-img-s"><img src="img/tab_keyboard.png" alt="Вкладка Клавіатура"></figure>
+  </div>
+
+  <h3 id="s6-launch"><span class="pm">@@s6-launch@@</span>Запуск програм, сайтів і груп</h3>
+  <div class="row">
+    <figure class="col-img-s"><img src="img/tab_launch.png" alt="Вкладка Запуск"></figure>
+    <div>
+      <ul>
+        <li><b>Огляд .exe файлу…</b> — виберіть програму; вона з'явиться у списку збережених з власною іконкою.</li>
+        <li><b>Додати URL</b> — впишіть адресу сайту (можна без <i>https://</i>) і натисніть кнопку.</li>
+        <li><b>Збережені програми та посилання</b> — список для призначення (до 10 останніх кожного виду);
+          значок кошика видаляє зі списку.</li>
+      </ul>
+      <p><b>Мульти-запуск (групи)</b> — одна кнопка відкриває кілька програм і сайтів по черзі, наприклад
+        «Робочий ранок»: пошта, календар, месенджер.</p>
+      <ol class="steps">
+        <li>Впишіть назву групи → <span class="ui">Створити</span>. Відкриється редактор групи.</li>
+        <li><span class="ui">Додати елемент</span> → програма (.exe), папка або посилання.</li>
+        <li>Поле з секундами — пауза перед наступним елементом.</li>
+        <li>Призначте групу на кнопку, як будь-яку дію. Змінити групу — кнопка з шестернею поруч з нею.</li>
+      </ol>
+    </div>
+  </div>
+  <figure class="center"><img class="w45" src="img/multi_launch.png" alt="Редактор групи" style="margin:0 auto"></figure>
+</section>
+
+<!-- ======================================================= 7 -->
+<section class="chapter">
+  <h2 id="s7"><span class="pm">@@s7@@</span><span class="n">7</span>Макроси</h2>
+  <p>Макрос — послідовність натискань і пауз, яку кнопка виконує сама: наприклад «скопіювати → перейти в кінець →
+    вставити» чи автоклік.</p>
+  <div class="row">
+    <div>
+      <h3 style="margin-top:0">Створення</h3>
+      <ol class="steps">
+        <li>Вкладка <b>Макроси</b> → впишіть назву, виберіть режим (нижче) → <span class="ui">Створити</span>.</li>
+        <li>Над макетом відкриється редактор. Додайте кроки кнопкою <b>+</b>, клікніть крок і виберіть, що він робить.</li>
+        <li>Виберіть кнопку макета й призначте макрос, як звичайну дію.</li>
+      </ol>
+    </div>
+    <figure class="col-img-s"><img src="img/tab_macros.png" alt="Вкладка Макроси"></figure>
+  </div>
+  <figure><img src="img/macro_editor.png" alt="Редактор макросу"><figcaption>Редактор макросу: кроки зліва направо,
+    між ними — паузи в мілісекундах (повзунком або числом).</figcaption></figure>
+
+  <h3>Кроки макросу</h3>
+  <table>
+    <tr><th style="width:34%">Крок</th><th>Що робить</th></tr>
+    <tr><td class="k">Натиснути і відпустити</td><td>Одне натискання клавіші чи кнопки миші. Після вибору програма «слухає» —
+      просто натисніть потрібну клавішу.</td></tr>
+    <tr><td class="k">Затиснути / Відпустити клавішу</td><td>Для утримання: напр. затиснути <kbd>Shift</kbd>, кілька кроків,
+      відпустити <kbd>Shift</kbd>.</td></tr>
+    <tr><td class="k">Комбінація (швидко)</td><td>Комбінація одним кроком, напр. <i>ctrl+v</i>.</td></tr>
+    <tr><td class="k">Ввести текст</td><td>Вводить готовий текст.</td></tr>
+    <tr><td class="k">Перемістити курсор (X, Y)</td><td>Переносить курсор миші в точку екрана.</td></tr>
+  </table>
+  <p>Кроки можна перетягувати мишею, щоб змінити порядок; <b>+</b> між кроками вставляє новий у це місце.
+    Видалити крок: клік по ньому → <span class="ui">Видалити блок</span> унизу меню.</p>
+  <p><b>Авто-запис дій</b> — натисніть, виконайте потрібні натискання (паузи запишуться самі), потім <kbd>Esc</kbd>.
+    З позначкою <i>«Записувати рух курсора»</i> записуються й переміщення миші.</p>
+
+  <h3>Режими макросу</h3>
+  <table>
+    <tr><th style="width:34%">Режим</th><th>Як працює</th></tr>
+    <tr><td class="k">One Shot (Один раз)</td><td>Одне натискання — макрос виконується один раз.</td></tr>
+    <tr><td class="k">Repeat while held</td><td>Повторюється, поки кнопку тримаєте.</td></tr>
+    <tr><td class="k">Toggle (Вкл / Викл)</td><td>Перше натискання запускає повтор, друге — зупиняє (напр. автоклік).</td></tr>
+  </table>
+  <p>Для режимів з повтором у списку макросів поруч є поле — пауза між повтореннями в мілісекундах.</p>
+  <div class="tip"><b>Без програми</b> працюють макроси з натискань клавіш, кнопок миші й пауз (до 32 макросів).
+    Макроси з введенням тексту чи рухом курсора потребують запущеної програми — це видно в підказці при наведенні.</div>
+</section>
+
+<!-- ======================================================= 8 -->
+<section class="chapter">
+  <h2 id="s8"><span class="pm">@@s8@@</span><span class="n">8</span>Профілі</h2>
+  <div class="row">
+    <div>
+      <p>Профіль — окремий набір призначень для всіх кнопок і крутилок. Наприклад, один для роботи, інший для
+        ігор чи монтажу. Профілі показані праворуч у вигляді номерів; наведіть курсор — побачите назву.</p>
+      <ul>
+        <li><b>Увімкнути:</b> клік по номеру, меню значка в треї або кнопка на макропаді з дією
+          «Наступний профіль» / «Перейти на профіль».</li>
+        <li><b>Створити:</b> кнопка <b>+</b> під номерами.</li>
+        <li><b>Меню профілю:</b> правий клік по номеру.</li>
+      </ul>
+      <p>Активний профіль програма запам'ятовує, і після перезапуску (та на самому макропаді) він лишається тим самим.</p>
+    </div>
+    <figure class="col-img"><img src="img/profile_menu.png" alt="Меню профілю"></figure>
+  </div>
+  <table>
+    <tr><th style="width:32%">Пункт меню</th><th>Що робить</th></tr>
+    <tr><td class="k">Завантажити пресет…</td><td>Замінює призначення профілю готовим набором: «Медіа», «NumPad»,
+      «Офіс і браузер» (розділ <a href="#s15">15</a>).</td></tr>
+    <tr><td class="k">Прив'язати до .exe</td><td>Автоперемикання: профіль вмикається сам, коли ви переходите в цю
+      програму (напр. <i>photoshop.exe</i>), і повертається попередній, коли виходите з неї. Програму можна вибрати
+      зі списку відкритих або вписати назву процесу; порожнє поле прибирає прив'язку.</td></tr>
+    <tr><td class="k">Перейменувати</td><td>Назва профілю (видно при наведенні, у треї та в OSD).</td></tr>
+    <tr><td class="k">Дублювати профіль</td><td>Копія профілю — зручно зробити варіант існуючого.</td></tr>
+    <tr><td class="k">Експорт / Імпорт (.json)</td><td>Зберегти профіль у файл — для резервної копії, іншого ПК
+      чи щоб поділитися.</td></tr>
+    <tr><td class="k">Очистити призначення</td><td>Прибирає всі дії з профілю (сам профіль лишається).</td></tr>
+    <tr><td class="k">Видалити профіль</td><td>Видаляє профіль повністю (останній видалити не можна).</td></tr>
+  </table>
+  <div class="note"><b>Більше 8 профілів?</b> У пам'ять макропада записуються перші 8. Решта працюють, лише коли
+    запущена програма (про це нагадає підказка при наведенні на такий профіль).</div>
+</section>
+
+<!-- ======================================================= 9 -->
+<section class="chapter">
+  <h2 id="s9"><span class="pm">@@s9@@</span><span class="n">9</span>Робота без програми</h2>
+  <p>Усі зміни автоматично записуються в пам'ять макропада: перші 8 профілів, призначення, режими Smart Dial і
+    макроси. Тому вдома, на роботі чи на чужому комп'ютері без програми макропад працює так само — в межах дій,
+    які він вміє виконати сам.</p>
+  <table>
+    <tr><th style="width:50%"><span class="dot d-ok"></span>Працює без програми</th><th><span class="dot d-pc"></span>Потрібна запущена програма</th></tr>
+    <tr><td>
+      <ul style="margin:0">
+        <li>клавіші й комбінації, кнопки миші, прокрутка</li>
+        <li>медіаклавіші: пауза, треки, гучність, mute</li>
+        <li>перемикання профілів (наступний, попередній, перейти, утримувати)</li>
+        <li>крутилки: гучність, прокрутка, масштаб, таймлайн, пензель, undo/redo, Smart Dial</li>
+        <li>системні: диспетчер завдань, згорнути вікна, знімок екрана, блокування</li>
+        <li>макроси з клавіш, кнопок миші й пауз</li>
+      </ul></td><td>
+      <ul style="margin:0">
+        <li>запуск програм, сайтів і груп</li>
+        <li>гучність окремих програм, мікрофон</li>
+        <li>керування YouTube</li>
+        <li>введення тексту, макроси з текстом чи рухом курсора</li>
+        <li>режим сну</li>
+        <li>екранний індикатор (OSD), автоперемикання профілів, профілі понад 8</li>
+        <li>яскравість зовнішніх моніторів</li>
+      </ul></td></tr>
+  </table>
+  <p>Чи працює конкретна дія без програми — видно в підказці, коли наводите на неї курсор у списку.</p>
+  <h3>З якого профілю стартує макропад</h3>
+  <p>Без програми макропад вмикається з <b>останнього вибраного</b> профілю. Якщо потрібно, щоб він завжди стартував з
+    певного (наприклад, на робочому ПК) — виберіть його в <span class="ui">Налаштування → З якого профілю макропад
+    стартує без програми</span>.</p>
+  <div class="tip"><b>Порада.</b> Призначте на утримання якоїсь кнопки «Наступний профіль» — тоді профілі можна
+    перемикати навіть без програми. У стандартних профілях це утримання натискання третього енкодера.</div>
+</section>
+
+<!-- ======================================================= 10 -->
+<section class="chapter">
+  <h2 id="s10"><span class="pm">@@s10@@</span><span class="n">10</span>Налаштування</h2>
+  <p>Відкриваються кнопкою з шестернею вгорі ліворуч.</p>
+  <div class="row">
+    <figure class="col-img-s"><img src="img/settings.png" alt="Вікно налаштувань"></figure>
+    <div>
+      <table style="margin-top:0">
+        <tr><th style="width:44%">Пункт</th><th>Що робить</th></tr>
+        <tr><td class="k">Запускати разом з Windows</td><td>Програма стартує згорнутою в трей після входу в систему.</td></tr>
+        <tr><td class="k">Автоперемикання профілів</td><td>Вмикає профілі, прив'язані до програм (.exe) — розділ <a href="#s8">8</a>.</td></tr>
+        <tr><td class="k">Екранний оверлей (OSD)</td><td>Віконце в куті екрана з гучністю, профілем тощо (розділ <a href="#s11">11</a>).</td></tr>
+        <tr><td class="k">Пояснення до дій при наведенні</td><td>Підказки до дій у списках. Можна вимкнути, коли вже все знайоме.</td></tr>
+        <tr><td class="k">Прошити плату з файлу (.uf2)</td><td>Оновлення прошивки макропада (розділ <a href="#s11">11</a>). Вище видно
+          версію прошивки підключеного макропада.</td></tr>
+        <tr><td class="k">З якого профілю стартує…</td><td>Стартовий профіль без програми (розділ <a href="#s9">9</a>).</td></tr>
+        <tr><td class="k">Скинути призначення цього профілю</td><td>Очищає поточний профіль.</td></tr>
+        <tr><td class="k">Відновити стандартні профілі</td><td>Повертає три стандартні профілі (ваші профілі буде замінено).</td></tr>
+      </table>
+    </div>
+  </div>
+</section>
+
+<!-- ======================================================= 11 -->
+<section class="chapter">
+  <h2 id="s11"><span class="pm">@@s11@@</span><span class="n">11</span>Екранний індикатор, трей, оновлення</h2>
+  <h3 style="margin-top:0">Екранний індикатор (OSD)</h3>
+  <p>Коли ви крутите гучність, перемикаєте профіль, режим Smart Dial чи вимикаєте мікрофон, у правому верхньому куті
+    екрана на секунду з'являється віконце з результатом — навіть поверх ігор. Для YouTube воно показує назву відео й
+    позицію. Вимикається в налаштуваннях.</p>
+  <div class="row">
+    <figure><img src="img/osd_volume.png" alt="OSD гучності"></figure>
+    <figure><img src="img/osd_profile.png" alt="OSD профілю"></figure>
+  </div>
+  <h3>Значок у треї</h3>
+  <div class="row">
+    <div><p>Правий клік по значку VPT | Pad біля годинника:</p>
+      <ul><li><b>Відкрити налаштування</b> — показати вікно програми;</li>
+        <li><b>Профіль</b> — швидко перемкнути профіль;</li>
+        <li><b>Вихід</b> — повністю закрити програму.</li></ul></div>
+    <figure class="col-img-s"><img src="img/tray_menu.png" alt="Меню в треї"></figure>
+  </div>
+  <h3>Оновлення програми й прошивки</h3>
+  <p>Програма сама перевіряє оновлення (при запуску й раз на добу). Коли воно є, вгорі вікна з'являється кнопка
+    <span class="ui">Доступна версія …</span>: натисніть її й погодьтеся — програма завантажить і встановить нову версію,
+    а за потреби оновить і прошивку макропада. Файли перевіряються контрольною сумою.</p>
+  <p><b>Прошивка з файлу:</b> <span class="ui">Налаштування → Прошити плату з файлу (.uf2)…</span> — програма сама
+    переведе макропад у режим оновлення й запише файл. Налаштування в пам'яті макропада після прошивки зберігаються.</p>
+  <div class="note"><b>Вручну (якщо макропад не відповідає):</b> затисніть кнопку <b>BOOTSEL</b> на платі під час підключення
+    кабелю — з'явиться диск <b>RPI-RP2</b>; скопіюйте на нього файл <i>.uf2</i>. Макропад перезапуститься сам.</div>
+</section>
+
+<!-- ======================================================= 12 -->
+<section class="chapter">
+  <h2 id="s12"><span class="pm">@@s12@@</span><span class="n">12</span>Розширення YouTube для браузера</h2>
+  <div class="row">
+    <div>
+      <p>Щоб кнопки керували YouTube у браузері, потрібне безкоштовне розширення <b>«VPT Pad — YouTube Control»</b>
+        для Chrome (і Edge).</p>
+      <ol class="steps">
+        <li>Вкладка <b>Медіа</b> → кнопка <span class="ui">?</span> біля заголовка YouTube → <span class="ui">Скачати розширення</span>
+          — відкриється сторінка в Інтернет-магазині Chrome.</li>
+        <li>Натисніть <b>«Додати в Chrome»</b>.</li>
+        <li>Оновіть відкриті вкладки YouTube (<kbd>F5</kbd>). Та сама кнопка <span class="ui">?</span> покаже
+          «Розширення підключене».</li>
+      </ol>
+      <p>Працює на YouTube (звичайні відео, Shorts, трансляції) і в YouTube Music. Програма й розширення спілкуються
+        лише всередині вашого комп'ютера; жодні дані нікуди не передаються.</p>
+    </div>
+    <figure class="col-img-s"><img src="img/tab_media_youtube.png" alt="Дії YouTube"></figure>
+  </div>
+  <h3>Яким відео керує кнопка</h3>
+  <p>Команда завжди йде лише в <b>одну</b> вкладку — ту, що зараз грає, або ту, якою ви керували останньою. Тому
+    «пауза → продовжити» потрапляє в те саме відео, навіть якщо відкрито кілька вкладок YouTube. Вкладки без відео
+    (головна, пошук) пропускаються. Потрібну вкладку можна закріпити вручну: клік по значку розширення в браузері →
+    вибрати вкладку.</p>
+</section>
+
+<!-- ======================================================= 13 -->
+<section class="chapter">
+  <h2 id="s13"><span class="pm">@@s13@@</span><span class="n">13</span>Підказки в програмі</h2>
+  <div class="row">
+    <div>
+      <p>Кнопка <span class="ui">?</span> поруч із шестернею налаштувань відкриває меню довідки:</p>
+      <ul>
+        <li><b>Покрокові підказки</b> — коротка екскурсія по вікну: програма по черзі підсвічує елементи й пояснює їх.
+          Клавіші: <kbd>→</kbd> або <kbd>Enter</kbd> — далі, <kbd>←</kbd> — назад, <kbd>Esc</kbd> — закрити.</li>
+        <li><b>Інструкція користувача (PDF)</b> — цей документ.</li>
+      </ul>
+    </div>
+    <figure class="col-img"><img src="img/help_menu.png" alt="Меню довідки"></figure>
+  </div>
+  <figure><img src="img/tour.png" alt="Покрокові підказки"><figcaption>Покрокові підказки: потрібний елемент підсвічено,
+    решту вікна затемнено.</figcaption></figure>
+  <p><b>Підказки при наведенні:</b> на кнопці макета — що на ній призначено; на зоні енкодера — що це за зона;
+    на дії у списку — що вона робить і чи працює без програми; на кнопках-іконках — їхнє призначення.
+    Пояснення до дій можна вимкнути в налаштуваннях.</p>
+</section>
+
+<!-- ======================================================= 14 -->
+<section class="chapter">
+  <h2 id="s14"><span class="pm">@@s14@@</span><span class="n">14</span>Часті питання і проблеми</h2>
+
+  <h3 style="margin-top:0">Програма пише «Відключено»</h3>
+  <ul>
+    <li>Перепідключіть кабель, спробуйте інший USB-порт (краще напряму в комп'ютер, без хаба).</li>
+    <li>Деякі кабелі лише заряджають і не передають дані — спробуйте інший кабель.</li>
+    <li>Закрийте програми, які можуть займати порт макропада (Arduino IDE, монітори порту).</li>
+    <li>Якщо макропад не реагує взагалі — прошийте його вручну через BOOTSEL (розділ <a href="#s11">11</a>).</li>
+  </ul>
+
+  <h3>Кнопка нічого не робить</h3>
+  <ul>
+    <li>Наведіть курсор на кнопку макета — чи є на ній дія? Чи увімкнено потрібний профіль?</li>
+    <li>Дія з <span class="dot d-pc"></span>помаранчевою позначкою працює лише коли програма запущена (перевірте значок у треї).</li>
+    <li>У грі чи програмі, запущеній <b>від імені адміністратора</b>, Windows не пропускає дії програми VPT | Pad, якщо вона
+      запущена без цих прав. Дії, які виконує сам макропад (клавіші, медіа), працюють завжди. Рішення — запускати
+      VPT | Pad від імені адміністратора.</li>
+  </ul>
+
+  <h3>Профіль перемикається сам</h3>
+  <p>Ймовірно, профіль прив'язаний до програми (.exe) — див. правий клік по профілю → <span class="ui">Прив'язати до .exe</span>.
+    Вимкнути зовсім: <span class="ui">Налаштування → Автоперемикання профілів</span>.</p>
+
+  <h3>YouTube не реагує</h3>
+  <ul>
+    <li>Чи встановлене розширення і чи показує кнопка <span class="ui">?</span> у вкладці «Медіа» «Розширення підключене»?</li>
+    <li>Після встановлення розширення оновіть вкладку YouTube (<kbd>F5</kbd>).</li>
+    <li>Якщо відкрито кілька браузерів з розширенням — команду отримує той, де YouTube грав останнім.</li>
+  </ul>
+
+  <h3>Програма «зникла»</h3>
+  <p>Вона в треї — значок біля годинника (можливо, під стрілкою <b>˄</b>). Якщо значка немає — запустіть програму знову з
+    меню «Пуск»: друга копія не відкриється, а покаже вікно вже запущеної.</p>
+
+  <h3>Як почати спочатку</h3>
+  <p><span class="ui">Налаштування → Скинути призначення цього профілю</span> — очистити поточний профіль;
+    <span class="ui">Відновити стандартні профілі</span> — повернути заводські профілі.</p>
+
+  <h3>Як перенести налаштування на інший комп'ютер</h3>
+  <p>Експортуйте профілі (правий клік по профілю → <span class="ui">Експорт профілю</span>) і імпортуйте на іншому ПК.
+    Усі налаштування разом зберігаються у файлі <i>%APPDATA%\macropad_config.json</i> — його можна просто скопіювати.</p>
+
+  <h3>Якщо потрібна допомога</h3>
+  <p>Програма веде журнал роботи <i>%APPDATA%\VPT_Pad.log</i> (вставте цей шлях в адресний рядок Провідника).
+    Надішліть цей файл разом з описом проблеми — так її найшвидше знайти.</p>
+</section>
+
+<!-- ======================================================= 15 -->
+<section class="chapter">
+  <h2 id="s15"><span class="pm">@@s15@@</span><span class="n">15</span>Стандартні профілі</h2>
+  <p>Три готові профілі, з якими програма постачається. Повернути їх: <span class="ui">Налаштування → Відновити
+    стандартні профілі</span>, або завантажити в будь-який профіль: правий клік → <span class="ui">Завантажити пресет…</span>
+    В усіх трьох <b>утримання натискання енкодера 3</b> перемикає на наступний профіль.</p>
+  <h3>Медіа</h3>
+  <table>
+    <tr><th style="width:24%">Кнопки 1–3</th><td>Попередній трек · Пауза / відтворення · Наступний трек</td></tr>
+    <tr><th>Кнопки 4–6</th><td>Провідник · Вимкнути мікрофон · Знімок екрана</td></tr>
+    <tr><th>Кнопки 7–9</th><td>Згорнути всі вікна · Диспетчер завдань · Блокування ПК</td></tr>
+    <tr><th>Енкодер 1</th><td>Прокрутка; натискання — середня кнопка миші</td></tr>
+    <tr><th>Енкодер 2</th><td>Масштаб; натискання — масштаб 100 %</td></tr>
+    <tr><th>Енкодер 3</th><td>Гучність системи; натискання — вимкнути звук, утримання — наступний профіль</td></tr>
+  </table>
+  <h3>NumPad</h3>
+  <table>
+    <tr><th style="width:24%">Кнопки 1–9</th><td>Цифри як на цифровому блоці клавіатури: 7 8 9 / 4 5 6 / 1 2 3</td></tr>
+    <tr><th>Енкодер 1</th><td>Поворот — стрілки <kbd>←</kbd> / <kbd>→</kbd>; натискання — <b>0</b>, утримання — <b>.</b></td></tr>
+    <tr><th>Енкодер 2</th><td>Поворот — стрілки <kbd>↑</kbd> / <kbd>↓</kbd>; натискання — <b>Enter</b>, утримання — <b>+</b></td></tr>
+    <tr><th>Енкодер 3</th><td>Гучність системи; натискання — <b>Backspace</b>, утримання — наступний профіль</td></tr>
+  </table>
+  <h3>Офіс і браузер</h3>
+  <table>
+    <tr><th style="width:24%">Кнопки 1–3</th><td>Копіювати · Вставити · Вирізати</td></tr>
+    <tr><th>Кнопки 4–6</th><td>Скасувати · Повторити · Зберегти</td></tr>
+    <tr><th>Кнопки 7–9</th><td>Виділити все · Пошук · Перемкнути вікно (<kbd>Alt</kbd>+<kbd>Tab</kbd>)</td></tr>
+    <tr><th>Енкодер 1</th><td>Прокрутка; натискання — середня кнопка миші</td></tr>
+    <tr><th>Енкодер 2</th><td>Поворот — попередня / наступна вкладка; натискання — нова вкладка, утримання — закрити вкладку</td></tr>
+    <tr><th>Енкодер 3</th><td>Гучність системи; натискання — вимкнути звук, утримання — наступний профіль</td></tr>
+  </table>
+</section>
+
+</body>
+</html>

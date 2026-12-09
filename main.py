@@ -102,5 +102,6 @@ if __name__ == "__main__":
 
     if "--tray" not in sys.argv:
         window.show()
+        window.maybe_start_first_run_tour()
 
     sys.exit(app.exec())

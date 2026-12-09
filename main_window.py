@@ -14,7 +14,7 @@ import pyautogui, keyboard
 from PySide6.QtWidgets import (QMainWindow, QWidget, QVBoxLayout, QHBoxLayout,
                              QPushButton, QLabel, QStackedWidget, QScrollArea,
                              QFrame, QLineEdit, QFileDialog, QFileIconProvider,
-                             QSystemTrayIcon, QMenu, QStyle, QMessageBox, QComboBox)
+                             QSystemTrayIcon, QMenu, QStyle, QMessageBox, QComboBox, QApplication)
 from PySide6.QtCore import Qt, Signal, QTimer, QFileInfo, QVariantAnimation, QEasingCurve, QEvent, QSize, QPoint
 from PySide6.QtGui import QFont, QCursor, QIcon, QAction
 
@@ -34,6 +34,8 @@ from board_sync import (BOARD_MAX_PROFILES, TEMP_PROFILE, build_board_image, boa
 import icons
 from icons import ICON_COLOR, ICON_MUTED, ICON_ACCENT, ICON_DANGER
 import html
+import hints
+from hints import HintBubble, TooltipRouter, hint_html, dot
 
 ASSETS_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "assets")
 
@@ -137,7 +139,11 @@ class MacroPadPro(QMainWindow):
         self.active_vkb_keys = []
         self.listening_action = None
 
-        self.tooltip = AnimatedToolTip()
+        # Усі підказки — одна бульбашка зі стрілкою (hints.py); стандартні setToolTip теж
+        self.tooltip = HintBubble()
+        self.tooltip_router = TooltipRouter(self.tooltip, lambda: self.config.get("show_hints", True), self)
+        QApplication.instance().installEventFilter(self.tooltip_router)
+        self.tour = None
         self.osd = OSDOverlay(self)
         self.osd_signal.connect(self._show_osd_slot)
         self.profile_switch_signal.connect(self.switch_profile)
@@ -708,6 +714,11 @@ class MacroPadPro(QMainWindow):
             self.executor.shutdown()
         except Exception:
             pass
+        try:
+            QApplication.instance().removeEventFilter(self.tooltip_router)
+            self.tooltip.hide()
+        except (AttributeError, RuntimeError):
+            pass
         thread_attrs = ('win_tracker', 'mute_poller', 'serial_thread', 'ws_thread', 'scanner', 'bg_updater', 'updater')
         for attr in thread_attrs:
             t = getattr(self, attr, None)
@@ -965,24 +976,50 @@ class MacroPadPro(QMainWindow):
         if base_enc in self.ui_pad_btns:
             self.ui_pad_btns[base_enc].update()
 
+    @staticmethod
+    def part_title(bid):
+        """Назва елемента макета для підказок: «Кнопка 5», «Енкодер 1 · натискання»."""
+        if bid.startswith("BTN_"):
+            return f"Кнопка {bid[4:]}"
+        if bid.startswith("ENC_"):
+            parts = bid.split("_")
+            num = parts[1]
+            sub = parts[2] if len(parts) > 2 else ""
+            return {"SW": f"Енкодер {num} · натискання", "L": f"Енкодер {num} · поворот ліворуч",
+                    "R": f"Енкодер {num} · поворот праворуч"}.get(sub, f"Енкодер {num} · крутилка")
+        return bid
+
     def get_btn_tooltip(self, bid):
+        """Підказка кнопки (або натискання / бокової зони енкодера): що призначено на клік,
+        подвійний клік і утримання. Кольори маркерів — як точки на кнопках і кнопки режимів."""
+        if bid.endswith("_L") or bid.endswith("_R"):
+            val = self.get_action(bid)
+            lines = [html.escape(self.get_fname(val)) if val != "NONE"
+                     else f"<span style='color:{TEXT_SUB}'>Нічого не призначено</span>"]
+            return hint_html(self.part_title(bid), lines, "Спрацьовує на кожен крок повороту")
         tr = self.get_button_triggers(bid)
-        parts = []
-        # Кольори маркерів збігаються з точками на кнопках макета та кнопками режимів
-        for slot, label, color in (("tap", "Клік", "#ffffff"), ("dtap", "2x Клік", "#ffaa00"), ("hold", "Утримання", "#b366ff")):
+        lines = []
+        for slot, label, color in (("tap", "Клік", hints.DOT_TAP), ("dtap", "Подвійний клік", hints.DOT_DTAP),
+                                   ("hold", "Утримання", hints.DOT_HOLD)):
             if tr[slot] != "NONE":
-                parts.append(f"<span style='color:{color}'>●</span>&nbsp;{label}: {html.escape(self.get_fname(tr[slot]))}")
-        return "&nbsp;&nbsp;&nbsp;".join(parts)
+                lines.append(f"{dot(color)}&nbsp;{label}: <b>{html.escape(self.get_fname(tr[slot]))}</b>")
+        if not lines:
+            lines = [f"<span style='color:{TEXT_SUB}'>Нічого не призначено</span>"]
+        return hint_html(self.part_title(bid), lines, "Клік — вибрати · правий клік — меню")
 
     def get_enc_tooltip(self, base_enc):
+        """Підказка центру енкодера: дія крутилки, а для Smart Dial — усі режими (поточний виділено)."""
         modes = self.get_enc_modes(base_enc)
         if len(modes) > 1:
             idx = self.enc_mode_indices.get(base_enc, 0) % len(modes)
             names = [f"<b style='color:{ACCENT}'>{html.escape(self.get_fname(m))}</b>" if i == idx
                      else html.escape(self.get_fname(m)) for i, m in enumerate(modes)]
-            return "Smart Dial: " + " ➔ ".join(names)
+            return hint_html(self.part_title(base_enc), ["Smart Dial: " + " → ".join(names)],
+                             "Режим перемикається дією «Зміна режиму крутилки» на натисканні")
         val = self.get_action(base_enc)
-        return self.get_fname(val) if val != "NONE" else ""
+        line = (f"<b>{html.escape(self.get_fname(val))}</b>" if val != "NONE"
+                else f"<span style='color:{TEXT_SUB}'>Нічого не призначено</span>")
+        return hint_html(self.part_title(base_enc), [line], "Клік — вибрати · правий клік — меню")
 
     def refresh_pad_dots(self):
         for bid, btn in self.ui_pad_btns.items():
@@ -1243,42 +1280,60 @@ class MacroPadPro(QMainWindow):
         if val.startswith("EXE:"): return os.path.basename(val.split(":", 1)[1]).replace(".exe", "")
         return val
 
-    def show_main_info(self):
-        if hasattr(self, 'tutorial_overlay') and self.tutorial_overlay:
-            self.close_tutorial()
+    # ------------------------------------------------------------------ довідка
+    def manual_path(self):
+        return os.path.join(ASSETS_DIR, "manual.pdf")
+
+    def open_manual(self):
+        """Інструкція користувача (PDF) — у програмі для перегляду PDF за замовчуванням."""
+        path = self.manual_path()
+        if not os.path.exists(path):
+            QMessageBox.warning(self, "Інструкція", "Файл інструкції не знайдено:\n" + path)
             return
+        try:
+            if hasattr(os, "startfile"):
+                os.startfile(path)
+            else:
+                from PySide6.QtGui import QDesktopServices
+                from PySide6.QtCore import QUrl
+                QDesktopServices.openUrl(QUrl.fromLocalFile(path))
+        except OSError as e:
+            QMessageBox.warning(self, "Інструкція", f"Не вдалося відкрити інструкцію:\n{e}")
 
-        def open_pdf():
-            pdf_path = os.path.join(ASSETS_DIR, "manual.pdf")
-            if os.path.exists(pdf_path):
-                os.startfile(pdf_path)
+    def show_help_menu(self):
+        menu = QMenu(self)
+        a_tour = menu.addAction(icons.icon("sparkles", ICON_ACCENT), "Покрокові підказки")
+        a_manual = menu.addAction(icons.icon("document", ICON_COLOR), "Інструкція користувача (PDF)")
+        btn = self.btn_main_help
+        pos = btn.mapToGlobal(QPoint(0, 0))
+        action = menu.exec(QPoint(pos.x(), pos.y() + btn.height() + 4))
+        if action == a_tour:
+            self.start_tour()
+        elif action == a_manual:
+            self.open_manual()
 
-        from widgets import NativeTutorialOverlay, TutorialControls
-        self.tutorial_overlay = NativeTutorialOverlay(self)
-        self.tutorial_overlay.show()
+    def start_tour(self):
+        """Покрокові підказки по головному вікну (tour.py)."""
+        from tour import GuidedTour, build_steps
+        if self.tour is not None:
+            return
+        self.tooltip.hide_tip()
+        self.tour = GuidedTour(self.centralWidget(), build_steps(self))
+        self.tour.finished.connect(self._on_tour_finished)
+        self.tour.open_manual.connect(self.open_manual)
+        self.tour.start()
 
-        self.tut_controls = TutorialControls(self.centralWidget(), self.close_tutorial, open_pdf)
-        self.tut_controls.resize(230, 130)
-        self.update_tutorial_controls_pos()
-        self.tut_controls.show()
+    def _on_tour_finished(self, completed):
+        self.tour = None
+        if not self.config.get("tour_done"):
+            self.config["tour_done"] = True
+            self.save_config()
 
-    def close_tutorial(self):
-        if hasattr(self, 'tutorial_overlay') and self.tutorial_overlay:
-            self.tutorial_overlay.deleteLater()
-            self.tutorial_overlay = None
-        if hasattr(self, 'tut_controls') and self.tut_controls:
-            self.tut_controls.deleteLater()
-            self.tut_controls = None
-
-    def update_tutorial_controls_pos(self):
-        if hasattr(self, 'tut_controls') and self.tut_controls:
-            pad = self.pad_frame
-            pad_pos = pad.mapTo(self.centralWidget(), QPoint(0, 0))
-            ctrl_w = self.tut_controls.width()
-
-            tut_x = pad_pos.x() + (pad.width() - ctrl_w) // 2
-            tut_y = pad_pos.y() + pad.height() + 20
-            self.tut_controls.move(tut_x, tut_y)
+    def maybe_start_first_run_tour(self):
+        """При першому запуску (і першому показі вікна) — підказки автоматично, один раз."""
+        if self.config.get("tour_done") or self.tour is not None:
+            return
+        QTimer.singleShot(700, lambda: self.isVisible() and not self.config.get("tour_done") and self.start_tour())
 
     def show_yt_info(self):
         btn = self.sender()
@@ -1414,12 +1469,6 @@ class MacroPadPro(QMainWindow):
         if hasattr(self, 'btn_update'):
             bw = 180
             self.btn_update.setGeometry((30 + M_W) + (rem_w - bw) // 2, 10, bw, 40)
-        if hasattr(self, 'btn_main_help'):
-            self.btn_main_help.setGeometry(15 + M_W, h - 35, 20, 20)
-            self.btn_main_help.raise_()
-
-        if hasattr(self, 'update_tutorial_controls_pos'):
-            self.update_tutorial_controls_pos()
 
     def set_trigger_mode(self, mode_key):
         self.current_trigger_type = mode_key
@@ -1459,9 +1508,15 @@ class MacroPadPro(QMainWindow):
         self.btn_settings.setStyleSheet("QPushButton { background: transparent; border: none; } QPushButton:hover { background: #1f1f1f; border-radius: 5px; }")
         self.btn_settings.setCursor(QCursor(Qt.CursorShape.PointingHandCursor))
         self.btn_settings.clicked.connect(self.open_settings)
+        self.btn_settings.setToolTip("Налаштування програми")
         header_lay.addWidget(self.btn_settings)
 
-        header_lay.addSpacing(10)
+        # Довідка — поруч із налаштуваннями: завжди на видноті й нічого не перекриває
+        self.btn_main_help = HelpButton()
+        self.btn_main_help.clicked.connect(self.show_help_menu)
+        header_lay.addWidget(self.btn_main_help)
+
+        header_lay.addSpacing(8)
 
         logo = QLabel("VPT | Pad")
         logo.setFont(QFont("Arial", 22, QFont.Weight.Bold))
@@ -1655,9 +1710,6 @@ class MacroPadPro(QMainWindow):
         """)
         self.btn_update.clicked.connect(self.check_for_updates)
         self.btn_update.hide()
-
-        self.btn_main_help = InfoButton(self.right_panel)
-        self.btn_main_help.clicked.connect(self.show_main_info)
 
         self.refresh_profiles_ui()
         self.switch_profile(self.last_profile_index())   # профіль, вибраний минулого разу
@@ -2563,6 +2615,7 @@ class MacroPadPro(QMainWindow):
     def show_window(self):
         self.show()
         self.activateWindow()
+        self.maybe_start_first_run_tour()
 
     def quit_app(self):
         log.info("quit requested from the tray menu / updater")
@@ -2578,13 +2631,6 @@ class MacroPadPro(QMainWindow):
 
         if hasattr(self, 'drag_overlay') and self.drag_overlay:
             self.drag_overlay.resize(self.centralWidget().size())
-
-        if hasattr(self, 'tutorial_overlay') and self.tutorial_overlay:
-            if self.centralWidget():
-                self.tutorial_overlay.resize(self.centralWidget().size())
-
-        if hasattr(self, 'update_tutorial_controls_pos'):
-            self.update_tutorial_controls_pos()
 
     def closeEvent(self, event):
         event.ignore()

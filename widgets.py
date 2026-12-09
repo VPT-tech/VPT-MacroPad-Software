@@ -249,63 +249,6 @@ class NoScrollComboBox(QComboBox):
             QComboBox::down-arrow { image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23ffffff' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpolyline points='6 9 12 15 18 9'/%3E%3C/svg%3E"); width: 14px; height: 14px; }
         """)
 
-class AnimatedToolTip(QWidget):
-    def __init__(self, parent=None):
-        super().__init__(parent)
-        self.setWindowFlags(Qt.WindowType.ToolTip | Qt.WindowType.FramelessWindowHint)
-        self.setAttribute(Qt.WidgetAttribute.WA_TranslucentBackground)
-        
-        self.layout = QVBoxLayout(self)
-        self.layout.setContentsMargins(0, 0, 0, 0)
-        
-        self.label = QLabel("")
-        self.label.setStyleSheet("""
-            background-color: rgba(60, 60, 60, 240); 
-            color: #ffffff; 
-            padding: 5px 12px; 
-            border-radius: 6px; 
-            font-size: 11px; 
-            font-weight: bold; 
-            font-family: Arial; 
-            border: 1px solid #555;
-        """)
-        self.layout.addWidget(self.label)
-        
-        self.anim = QPropertyAnimation(self, b"windowOpacity")
-        self.anim.setDuration(150)
-        
-    def show_text(self, text, pos, align="top"):
-        self.anim.stop()
-        try: self.anim.finished.disconnect(self.hide_after_anim)
-        except TypeError: pass
-
-        self.label.setText(text)
-        self.adjustSize()
-        
-        if align == "top": self.move(pos.x() - self.width() // 2, pos.y() - self.height() - 5)
-        elif align == "right": self.move(pos.x() + 8, pos.y() - self.height() // 2)
-            
-        self.setWindowOpacity(0.0)
-        self.show()
-        self.anim.setStartValue(0.0)
-        self.anim.setEndValue(1.0)
-        self.anim.start()
-        
-    def hide_tip(self):
-        self.anim.stop()
-        try: self.anim.finished.disconnect(self.hide_after_anim)
-        except TypeError: pass
-            
-        self.anim.setStartValue(self.windowOpacity())
-        self.anim.setEndValue(0.0)
-        self.anim.finished.connect(self.hide_after_anim)
-        self.anim.start()
-
-    def hide_after_anim(self):
-        try: self.anim.finished.disconnect(self.hide_after_anim)
-        except TypeError: pass
-        self.hide()
-
 class OSDOverlay(QWidget):
     """Спливаючий напівпрозорий Mini-HUD (OSD) поверх вікон та ігор."""
     def __init__(self, main_app):
@@ -587,6 +530,15 @@ class EncoderCompoundWidget(QWidget):
             elif (angle >= 270.0 + margin) or (angle <= 45.0 - margin): return "right"
         return None
 
+    def _part_anchor(self, part):
+        """Глобальний прямокутник зони енкодера і бажана сторона підказки."""
+        local = {"center": (QRect(27, 27, 36, 36), "top"),
+                 "sw": (QRect(25, 3, 40, 20), "top"),
+                 "left": (QRect(3, 25, 20, 40), "top"),
+                 "right": (QRect(67, 25, 20, 40), "top")}.get(part, (QRect(0, 0, 90, 90), "top"))
+        r, side = local
+        return QRect(self.mapToGlobal(r.topLeft()), r.size()), side
+
     def _get_bid_by_part(self, part):
         if part == "center": return self.enc_base_id
         elif part == "sw": return f"{self.enc_base_id}_SW"
@@ -636,14 +588,14 @@ class EncoderCompoundWidget(QWidget):
                 bid = self._get_bid_by_part(self.hover_part)
                 if self.hover_part == "center" and hasattr(self.main_app, 'get_enc_tooltip'):
                     tip = self.main_app.get_enc_tooltip(bid)
-                elif self.hover_part == "sw" and hasattr(self.main_app, 'get_btn_tooltip'):
+                elif hasattr(self.main_app, 'get_btn_tooltip'):
                     tip = self.main_app.get_btn_tooltip(bid)
                 else:
-                    val = self.main_app.get_action(bid)
-                    tip = self.main_app.get_fname(val) if val != "NONE" else ""
+                    tip = ""
                 if tip:
-                    pos = self.mapToGlobal(QPoint(self.width(), int(event.position().y())))
-                    self.main_app.tooltip.show_text(tip, pos, "right")
+                    # стрілка вказує на зону під курсором: дуга натискання, бік чи центр
+                    part_rect, side = self._part_anchor(self.hover_part)
+                    self.main_app.tooltip.show_for(part_rect, tip, side)
                 else:
                     self.main_app.tooltip.hide_tip()
             else:
@@ -1070,6 +1022,15 @@ class DraggableActionButton(QPushButton):
         """Іконка лише там, де вона несе інформацію (іконка .exe-файлу, глобус для сайту)."""
         self.setIcon(qicon)
 
+    def vpt_hint(self):
+        """Пояснення при наведенні (hints.TooltipRouter): що робить дія і чи працює без програми."""
+        import hints
+        if not self.val or self.val.endswith(":None"):
+            return ""
+        macros = self.main_app.config.get("MACROS", {}) if hasattr(self.main_app, "config") else {}
+        return hints.action_hint(self.val, self.main_app.get_fname(self.val) if hasattr(self.main_app, "get_fname") else "",
+                                 macros_cfg=macros)
+
     def _update_ghost(self, val):
         self.ghost_alpha = val
         self.update()
@@ -1175,9 +1136,8 @@ class DraggableActionButton(QPushButton):
                                 if pulse_targets:
                                     btn.trigger_pulse(pulse_targets)
                                 if err_msg and hasattr(self.main_app, 'tooltip'):
-                                    pos = btn.mapToGlobal(QPoint(btn.width() // 2, 0))
-                                    self.main_app.tooltip.show_text(f"✕ {err_msg}", pos, "top")
-                                    QTimer.singleShot(1800, self.main_app.tooltip.hide_tip)
+                                    self.main_app.tooltip.show_for(btn, f"<span style='color:{BTN_DANGER}'>✕</span>&nbsp;{err_msg}", "top")
+                                    QTimer.singleShot(2200, self.main_app.tooltip.hide_tip)
                             else:
                                 if hasattr(self.main_app, 'drag_overlay'):
                                     self.main_app.drag_overlay.end_drag_absorb(target_center)
@@ -1197,9 +1157,10 @@ class DraggableActionButton(QPushButton):
                                 self.main_app.drag_overlay.end_drag_cancel()
                             btn.trigger_pulse(BTN_DANGER)
                             if hasattr(self.main_app, 'tooltip'):
-                                pos = btn.mapToGlobal(QPoint(btn.width() // 2, 0))
-                                self.main_app.tooltip.show_text("✕ Тільки для енкодерів (Центр)", pos, "top")
-                                QTimer.singleShot(1800, self.main_app.tooltip.hide_tip)
+                                self.main_app.tooltip.show_for(
+                                    btn, f"<span style='color:{BTN_DANGER}'>✕</span>&nbsp;Ця дія — для крутилки: "
+                                         "перетягніть її на центр енкодера", "top")
+                                QTimer.singleShot(2200, self.main_app.tooltip.hide_tip)
                         else:
                             if hasattr(self.main_app, 'drag_overlay'):
                                 self.main_app.drag_overlay.end_drag_absorb(target_center)
@@ -1323,11 +1284,10 @@ class PadButton(QPushButton):
         
     def enterEvent(self, event):
         super().enterEvent(event)
-        if self.has_action and hasattr(self.main_app, 'get_btn_tooltip'):
+        if hasattr(self.main_app, 'get_btn_tooltip'):
             tip = self.main_app.get_btn_tooltip(self.bid)
             if tip:
-                pos = self.mapToGlobal(QPoint(self.width() // 2, 0))
-                self.main_app.tooltip.show_text(tip, pos, "top")
+                self.main_app.tooltip.show_for(self, tip, "top")
 
     def leaveEvent(self, event):
         super().leaveEvent(event)
@@ -2578,24 +2538,21 @@ class MultiLaunchEditor(QFrame):
 
 class InfoButton(QPushButton):
     def __init__(self, parent=None):
-        super().__init__("?", parent)
-        self.setFixedSize(20, 20)
+        super().__init__("", parent)
+        self.setIcon(icons.icon("help", ICON_MUTED))
+        self.setIconSize(QSize(18, 18))
+        self.setFixedSize(22, 22)
         self.setCursor(QCursor(Qt.CursorShape.PointingHandCursor))
         self.setStyleSheet("""
             QPushButton {
                 background: transparent;
-                border: 1px solid #555;
-                color: #888;
-                border-radius: 10px;
-                font-size: 11px;
-                font-weight: bold;
+                border: none;
+                border-radius: 11px;
                 padding: 0;
                 margin: 0;
             }
             QPushButton:hover {
                 background: #222;
-                border: 1px solid #777;
-                color: #aaa;
             }
         """)
 
@@ -2637,135 +2594,23 @@ class InfoPopup(QWidget):
         
         lay.addWidget(frame)
 
-class TutorialControls(QFrame):
-    def __init__(self, parent, close_cb, pdf_cb):
-        super().__init__(parent)
-        self.setStyleSheet("QFrame { background: #1a1a1a; border: 1px solid #00e5ff; border-radius: 8px; }")
-        lay = QVBoxLayout(self)
-        lay.setContentsMargins(15, 15, 15, 15)
-        lay.setSpacing(10)
-        
-        btn_pdf = QPushButton("Інструкція (PDF)")
-        btn_pdf.setIcon(icons.icon("document", ICON_COLOR))
-        btn_pdf.setIconSize(QSize(16, 16))
-        btn_pdf.setStyleSheet("QPushButton { background: #222; border: 1px solid #555; padding: 10px; border-radius: 4px; color: #fff; font-size: 13px; font-weight: bold; } QPushButton:hover { background: #00e5ff; color: #000; }")
-        btn_pdf.setCursor(QCursor(Qt.CursorShape.PointingHandCursor))
-        btn_pdf.clicked.connect(pdf_cb)
-        lay.addWidget(btn_pdf)
-        
-        btn_close = QPushButton("Закрити підказки")
-        btn_close.setIcon(icons.icon("close", ICON_DANGER))
-        btn_close.setIconSize(QSize(12, 12))
-        btn_close.setStyleSheet("QPushButton { background: transparent; border: 1px solid #ff3366; color: #ff3366; padding: 10px; border-radius: 4px; font-size: 13px; font-weight: bold;} QPushButton:hover { background: #ff3366; color: #fff; }")
-        btn_close.setCursor(QCursor(Qt.CursorShape.PointingHandCursor))
-        btn_close.clicked.connect(close_cb)
-        lay.addWidget(btn_close)
-
-class NativeTutorialOverlay(QWidget):
-    def __init__(self, main_app):
-        super().__init__(main_app.centralWidget())
-        self.main_app = main_app
-        self.setAttribute(Qt.WidgetAttribute.WA_TransparentForMouseEvents)
-        self.resize(main_app.centralWidget().size())
-        
-        self.alpha = 50
-        self.anim = QVariantAnimation(self)
-        self.anim.setDuration(2000) 
-        self.anim.setKeyValueAt(0.0, 50)
-        self.anim.setKeyValueAt(0.5, 255)
-        self.anim.setKeyValueAt(1.0, 50)
-        self.anim.setLoopCount(-1)
-        self.anim.valueChanged.connect(self.update_alpha)
-        self.anim.start()
-        
-    def update_alpha(self, val):
-        self.alpha = val
-        self.update()
-        
-    def paintEvent(self, e):
-        if not self.parent(): return
-        p = QPainter(self)
-        p.setRenderHint(QPainter.RenderHint.Antialiasing)
-        
-        glow_color = QColor(0, 229, 255, self.alpha)
-        pen = QPen(glow_color, 2, Qt.PenStyle.SolidLine)
-        p.setPen(pen)
-        p.setBrush(QColor(0, 229, 255, int(self.alpha * 0.1)))
-        
-        # 1. Підсвітка блоку дій ліворуч (крок 2)
-        st = self.main_app.stacked
-        if st:
-            st_pos = st.mapTo(self.parent(), QPoint(0, 0))
-            st_rect = QRect(st_pos, st.size())
-            p.drawRoundedRect(st_rect, 8, 8)
-            p.setPen(QColor(255, 255, 255))
-            p.setFont(QFont("Arial", 11, QFont.Weight.Bold))
-            
-            text_x = st_rect.right() + 25
-            text_y = st_rect.center().y()
-            p.drawText(QRect(text_x, text_y - 20, 300, 40), Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter, "⬅ 2. Оберіть бажану \nдію зі списку")
-            p.setPen(pen)
-            
-        # 2. Підсвітка кнопки "ПРИЗНАЧИТИ" (крок 3)
-        btn_ass = self.main_app.btn_assign
-        if btn_ass:
-            ass_pos = btn_ass.mapTo(self.parent(), QPoint(0, 0))
-            ass_rect = QRect(ass_pos, btn_ass.size())
-            p.drawRoundedRect(ass_rect, 5, 5)
-            p.setPen(QColor(255, 255, 255))
-            p.setFont(QFont("Arial", 11, QFont.Weight.Bold))
-            
-            assign_text_rect = QRect(ass_rect.right() - 250, ass_rect.top() - 30, 250, 25)
-            p.drawText(assign_text_rect, Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignBottom, "3. Збережіть призначення ⬇")
-            p.setPen(pen)
-            
-        # 3. Підсвітка кнопок та комбінованих енкодерів
-        for bid, btn in self.main_app.ui_pad_btns.items():
-            b_pos = btn.mapTo(self.parent(), QPoint(0, 0))
-            b_rect = QRect(b_pos, btn.size())
-            
-            if isinstance(btn, EncoderCompoundWidget) or bid.startswith("ENC_"):
-                p.setPen(pen)
-                p.setBrush(QColor(0, 229, 255, int(self.alpha * 0.1)))
-                p.drawEllipse(b_rect)
-                
-                # Підсвітка внутрішнього кола енкодера
-                cx, cy = b_rect.center().x(), b_rect.center().y()
-                p.drawEllipse(QPoint(cx, cy), 18, 18)
-                
-                if bid == "ENC_1":
-                    p.setPen(QColor(255, 255, 255))
-                    p.setFont(QFont("Arial", 10, QFont.Weight.Bold))
-                    
-                    tut_text = (
-                        "⬅ Або оберіть частину енкодера:\n"
-                        "   • Верхня дуга — натискання (SW)\n"
-                        "   • Бокові сектори — дії на обертання\n"
-                        "   • Центр — крутилка"
-                    )
-                    
-                    # Збільшений прямокутник для комфортного розміщення тексту
-                    p.drawText(
-                        QRect(b_rect.right() + 15, b_rect.center().y() - 42, 340, 85), 
-                        Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter, 
-                        tut_text
-                    )
-                    p.setPen(pen)
-            else:
-                p.setPen(pen)
-                p.setBrush(QColor(0, 229, 255, int(self.alpha * 0.1)))
-                p.drawRoundedRect(b_rect, 15, 15)
-                if bid == "BTN_2":
-                    p.setPen(QColor(255, 255, 255))
-                    p.setFont(QFont("Arial", 11, QFont.Weight.Bold))
-                    p.drawText(QRect(b_rect.left() - 55, b_rect.top() - 30, 200, 25), Qt.AlignmentFlag.AlignCenter, "1. Виберіть кнопку ⬇")
-                    p.setPen(pen)
+class HelpButton(QPushButton):
+    """Кнопка «?» поруч із налаштуваннями: покрокові підказки та інструкція користувача."""
+    def __init__(self, parent=None):
+        super().__init__("", parent)
+        self.setIcon(icons.icon("help", ICON_MUTED))
+        self.setIconSize(QSize(22, 22))
+        self.setFixedSize(32, 32)
+        self.setCursor(QCursor(Qt.CursorShape.PointingHandCursor))
+        self.setToolTip("Довідка: покрокові підказки та інструкція користувача")
+        self.setStyleSheet("QPushButton { background: transparent; border: none; padding: 0; }"
+                           " QPushButton:hover { background: #1f1f1f; border-radius: 5px; }")
 
 class SettingsDialog(QDialog):
     def __init__(self, parent=None):
         super().__init__(parent)
         self.setWindowTitle("Налаштування")
-        self.setFixedSize(420, 500)
+        self.setFixedSize(420, 540)
         self.setStyleSheet(f"background-color: {BG_MAIN}; color: {TEXT_MAIN};")
 
         layout = QVBoxLayout(self)
@@ -2821,6 +2666,22 @@ class SettingsDialog(QDialog):
         self.cb_show_osd.clicked.connect(self.toggle_osd)
         self.cb_show_osd.setStyleSheet(checkbox_style)
         layout.addWidget(self.cb_show_osd)
+
+        self.cb_show_hints = QCheckBox("Пояснення до дій при наведенні")
+        self.cb_show_hints.setCursor(QCursor(Qt.CursorShape.PointingHandCursor))
+        self.cb_show_hints.setChecked(self.parent().config.get("show_hints", True))
+        self.cb_show_hints.clicked.connect(self.toggle_hints)
+        self.cb_show_hints.setStyleSheet(checkbox_style)
+        layout.addWidget(self.cb_show_hints)
+
+        # Пояснення до кожного пункту — у підказці при наведенні
+        self.cb_autostart.setToolTip("Програма запускатиметься згорнутою в трей одразу після входу в Windows.")
+        self.cb_auto_prof.setToolTip("Профіль, прив'язаний до програми (.exe), вмикається сам, коли ви "
+                                     "переходите в цю програму, і вимикається, коли виходите з неї.")
+        self.cb_show_osd.setToolTip("Невелике вікно в куті екрана показує гучність, перемикання профілів, "
+                                    "стан мікрофона тощо — навіть поверх ігор.")
+        self.cb_show_hints.setToolTip("Коли наводите курсор на дію у списку, з'являється пояснення: що вона "
+                                      "робить і чи працює без програми.")
 
         section_style = f"color: {TEXT_SUB}; font-size: 11px; font-weight: bold; margin-top: 6px;"
         plain_btn_style = (f"QPushButton {{ background-color: transparent; border: 1px solid #333; padding: 8px; "
@@ -2926,6 +2787,10 @@ class SettingsDialog(QDialog):
 
     def toggle_osd(self):
         self.parent().config["show_osd"] = self.cb_show_osd.isChecked()
+        self.parent().save_config()
+
+    def toggle_hints(self):
+        self.parent().config["show_hints"] = self.cb_show_hints.isChecked()
         self.parent().save_config()
 
     def check_autostart(self):

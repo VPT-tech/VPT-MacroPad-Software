@@ -1,0 +1,427 @@
+"""Знімки екрана для інструкції користувача (docs/manual/img/*.png).
+
+Запускає справжнє вікно програми без показу на екрані (Qt offscreen, масштаб 2× для чіткого
+друку), зі стандартними профілями в тимчасовій теці, проводить його через потрібні стани
+і зберігає кадри з номерними позначками. Windows-модулі (звук, клавіатура) підміняються
+заглушками з тестів, тож скрипт працює і в Linux.
+
+Запуск з кореня репозиторію:   python tools/manual_screenshots.py
+Потім PDF:                      node tools/build_manual.cjs
+"""
+import json
+import os
+import sys
+import tempfile
+import time
+
+ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), ".."))
+OUT = os.path.join(ROOT, "docs", "manual", "img")
+
+# Віртуальний екран 1920×1080 логічних пікселів з масштабом 2× — до створення QApplication
+_screen_cfg = os.path.join(tempfile.mkdtemp(prefix="vpt_manual_"), "screen.json")
+with open(_screen_cfg, "w") as f:
+    json.dump({"screens": [{"name": "s1", "x": 0, "y": 0, "width": 3840, "height": 2160,
+                            "logicalDpi": 96, "logicalBaseDpi": 96, "dpr": 1}]}, f)
+os.environ["QT_QPA_PLATFORM"] = f"offscreen:configfile={_screen_cfg}"
+os.environ["QT_SCALE_FACTOR"] = "2"
+
+sys.path.insert(0, os.path.join(ROOT, "tests"))
+sys.path.insert(0, ROOT)
+os.chdir(ROOT)
+import conftest  # noqa: E402,F401  — заглушки Windows-модулів + тимчасовий %APPDATA%
+
+from PySide6.QtCore import Qt, QPoint, QPointF, QRect, QRectF, QTimer  # noqa: E402
+from PySide6.QtGui import QPainter, QPixmap, QColor, QPen, QFont, QFontMetricsF, QPainterPath  # noqa: E402
+from PySide6.QtWidgets import QApplication, QMenu  # noqa: E402
+
+app = QApplication.instance() or QApplication([])
+from config import STYLESHEET  # noqa: E402
+app.setStyleSheet(STYLESHEET)
+
+import threads as th  # noqa: E402
+import updater  # noqa: E402
+th.serial.tools.list_ports.comports = lambda: []
+updater.get_latest_release_data = lambda: {}
+import main_window  # noqa: E402
+
+ACCENT = QColor("#00e5ff")
+CONNECTED = "<font color='#00ff66'>●</font> Підключено"
+
+
+def pump(ms=120):
+    end = time.monotonic() + ms / 1000
+    while time.monotonic() < end:
+        app.processEvents()
+        time.sleep(0.003)
+    app.processEvents()
+
+
+# ------------------------------------------------------------------ кадри
+def grab_window(w, extras=()):
+    """Знімок вікна разом зі спливаючими вікнами (підказки, меню), що лежать поверх нього."""
+    pm = w.grab()
+    p = QPainter(pm)
+    origin = w.mapToGlobal(QPoint(0, 0))
+    for e in extras:
+        if e is not None and e.isVisible():
+            top_left = e.geometry().topLeft() - origin
+            if isinstance(e, QMenu):
+                # фон меню (напівпрозоре вікно із заокругленням) у знімок не потрапляє — малюємо його
+                p.setRenderHint(QPainter.RenderHint.Antialiasing)
+                p.setPen(Qt.PenStyle.NoPen)
+                p.setBrush(QColor("#151515"))
+                p.drawRoundedRect(QRectF(top_left.x(), top_left.y(), e.width(), e.height()), 8, 8)
+            p.drawPixmap(top_left, e.grab())
+    p.end()
+    return pm
+
+
+def crop(pm, rect):
+    dpr = pm.devicePixelRatio()
+    r = QRect(int(rect.x() * dpr), int(rect.y() * dpr), int(rect.width() * dpr), int(rect.height() * dpr))
+    out = pm.copy(r)
+    out.setDevicePixelRatio(dpr)
+    return out
+
+
+def widget_rect(w, widget, pad=0):
+    return QRect(widget.mapTo(w, QPoint(0, 0)), widget.size()).adjusted(-pad, -pad, pad, pad)
+
+
+def marker(p, center, n, r=13):
+    """Номерна позначка: бірюзове коло з темною цифрою і тонкою темною обвідкою."""
+    p.setRenderHint(QPainter.RenderHint.Antialiasing)
+    p.setPen(QPen(QColor(0, 0, 0, 200), 3))
+    p.setBrush(ACCENT)
+    p.drawEllipse(QPointF(center), r, r)
+    f = QFont("Inter", 11)
+    f.setBold(True)
+    p.setFont(f)
+    p.setPen(QColor("#041014"))
+    p.drawText(QRectF(center.x() - r, center.y() - r, 2 * r, 2 * r), Qt.AlignmentFlag.AlignCenter, str(n))
+
+
+def outline(p, rect, radius=10):
+    p.setRenderHint(QPainter.RenderHint.Antialiasing)
+    p.setBrush(Qt.BrushStyle.NoBrush)
+    p.setPen(QPen(ACCENT, 2.2, Qt.PenStyle.DashLine))
+    p.drawRoundedRect(QRectF(rect), radius, radius)
+
+
+def annotate(pm, outlines=(), markers=()):
+    p = QPainter(pm)
+    for r in outlines:
+        outline(p, r)
+    for n, pt in markers:
+        marker(p, pt, n)
+    p.end()
+    return pm
+
+
+def save(pm, name):
+    os.makedirs(OUT, exist_ok=True)
+    path = os.path.join(OUT, f"{name}.png")
+    pm.save(path, "PNG")
+    print("  ", os.path.relpath(path, ROOT), f"{pm.width()}×{pm.height()}")
+
+
+def grab_popup_after(delay_ms, opener, w, crop_rect=None, extra_draw=None):
+    """Меню (QMenu.exec) блокує виконання — знімаємо його з таймера і закриваємо."""
+    shot = {}
+
+    def take():
+        menu = QApplication.activePopupWidget()
+        pump(150)
+        shot["pm"] = grab_window(w, [menu])
+        if menu:
+            menu.close()
+    QTimer.singleShot(delay_ms, take)
+    opener()
+    pump(100)
+    pm = shot.get("pm") or w.grab()
+    return crop(pm, crop_rect) if crop_rect else pm
+
+
+def set_connected(w):
+    w.lbl_status.setText(CONNECTED)
+
+
+# ------------------------------------------------------------------ сцени
+def main():
+    w = main_window.MacroPadPro()
+    w.resize(1200, 750)
+    w.move(200, 150)
+    w.show()
+    pump(600)
+    # демонстраційні дані: тексти, посилання, група, макроси
+    w.add_recent("TEXT", "З повагою, Олена")
+    w.add_recent("URL", "https://youtube.com")
+    w.config["MULTI_LAUNCH"]["Робочий ранок"] = [
+        {"action": "URL:https://mail.google.com", "delay": 0.5},
+        {"action": "URL:https://calendar.google.com", "delay": 1.0},
+        {"action": "URL:https://web.telegram.org", "delay": 0.5}]
+    w.config["MACROS"]["Копіювати і вставити"] = json.dumps({"mode": "One Shot", "events": [
+        {"type": "hotkey", "val": "ctrl+c"}, {"type": "delay", "val": 150, "unit": "мс"},
+        {"type": "tap", "val": "end"}, {"type": "delay", "val": 50, "unit": "мс"},
+        {"type": "hotkey", "val": "ctrl+v"}]})
+    w.config["MACROS"]["Автоклік"] = json.dumps({"mode": "Toggle", "cycle_delay": 100, "events": [
+        {"type": "tap", "val": "mouse_left"}]})
+    w.update_multi_list()
+    w.update_macros_list()
+    w.save_config()
+    set_connected(w)
+    pump(200)
+
+    print("знімки інструкції:")
+    # 1. Головне вікно (для обкладинки) і з номерами
+    pm = grab_window(w)
+    save(pm.copy(), "main")
+    tabs = [widget_rect(w, b) for b in w.tab_btns.values()]
+    tabs_rect = tabs[0].united(tabs[-1])
+    prof = widget_rect(w, w.ui_profiles[0])
+    st = widget_rect(w, w.lbl_status)
+    status_text_w = w.lbl_status.fontMetrics().horizontalAdvance("● Підключено")
+    annotate(pm, markers=[
+        (1, QPoint(widget_rect(w, w.btn_settings).center().x(), widget_rect(w, w.btn_settings).top() - 11)),
+        (2, QPoint(widget_rect(w, w.btn_main_help).center().x(), widget_rect(w, w.btn_main_help).top() - 11)),
+        (3, QPoint(st.right() - status_text_w - 20, st.center().y())),
+        (4, QPoint(tabs_rect.right() + 12, tabs_rect.center().y())),
+        (5, widget_rect(w, w.stacked).topRight() + QPoint(-18, 18)),
+        (6, widget_rect(w, w.trigger_selector_widget).topRight() + QPoint(4, -6)),
+        (7, widget_rect(w, w.btn_assign).topRight() + QPoint(-6, -4)),
+        (8, widget_rect(w, w.ui_pad_btns["BTN_1"]).topLeft() + QPoint(-16, -16)),
+        (9, QPoint(prof.left() - 18, prof.top() + 20)),
+    ])
+    save(pm, "main_annotated")
+
+    # 2. Призначення дії: кнопка -> дія -> «Призначити»
+    w.switch_tab("Клавіатура")
+    pump(100)
+    w.select_pad("BTN_2")
+    act_btn = next(b for b in w.all_action_btns if b.val == "HOTKEY:ctrl+c")
+    act_btn.click()
+    pump(250)
+    pm = grab_window(w)
+    annotate(pm, outlines=[widget_rect(w, w.ui_pad_btns["BTN_2"], 4), widget_rect(w, act_btn, 3),
+                           widget_rect(w, w.btn_assign, 3)],
+             markers=[(1, widget_rect(w, w.ui_pad_btns["BTN_2"], 4).topRight()),
+                      (2, widget_rect(w, act_btn, 3).topRight() + QPoint(-4, 0)),
+                      (3, widget_rect(w, w.btn_assign, 3).topRight() + QPoint(-4, 0))])
+    save(pm, "assign_steps")
+    w.deselect_action()
+    w.deselect_pad()
+    pump(100)
+
+    # 3. Режими натискання (клік / подвійний / утримання)
+    w.set_trigger_mode("hold")
+    pump(80)
+    r = widget_rect(w, w.trigger_selector_widget, 8)
+    save(crop(grab_window(w), r), "triggers")
+    w.set_trigger_mode("tap")
+
+    # 4. Підказка над кнопкою макета
+    b5 = w.ui_pad_btns["BTN_5"]
+    w.set_action("BTN_5", "SYS:PROFILE_NEXT", trigger="hold")
+    w.tooltip.show_for(b5, w.get_btn_tooltip("BTN_5"), "top")
+    pump(200)
+    pad = widget_rect(w, w.pad_frame)
+    save(crop(grab_window(w, [w.tooltip]), QRect(pad.left() - 40, pad.top() - 30, pad.width() + 80, pad.height() - 20)),
+         "hover_button")
+    w.tooltip.hide()
+
+    # 5. Зони енкодера — великим планом з підписами
+    save(encoder_zones(w.ui_pad_btns["ENC_1"]), "encoder_zones")
+
+    # 6. Smart Dial: меню центру енкодера
+    w.switch_tab("Система")
+    pump(80)
+    scroll_btn = next(b for b in w.all_action_btns if b.val == "ENC:SCROLL")
+    scroll_btn.click()
+    pump(150)
+    enc3 = w.ui_pad_btns["ENC_3"]
+    from PySide6.QtTest import QTest
+    w.resize(1700, 750)            # меню відкривається праворуч від енкодера — потрібне місце
+    pump(300)
+    er = widget_rect(w, enc3)
+    pm = grab_popup_after(400, lambda: QTest.mouseClick(enc3, Qt.MouseButton.RightButton,
+                                                       Qt.KeyboardModifier.NoModifier, QPoint(45, 45)), w,
+                          QRect(er.left() - 40, er.top() - 16, 620, 200))
+    save(pm, "smart_dial_menu")
+    w.deselect_action()
+    w.resize(1200, 750)
+    pump(300)
+
+    # 7. Пояснення до дії при наведенні
+    nb = next(b for b in w.all_action_btns if b.val == "SYS:PROFILE_NEXT")
+    w.tooltip.show_for(nb, nb.vpt_hint(), "right")
+    pump(200)
+    lp = widget_rect(w, w.left_panel)
+    save(crop(grab_window(w, [w.tooltip]), QRect(0, 60, lp.width() + 320, 260)), "hover_action")
+    w.tooltip.hide()
+
+    # 8. Вкладки бібліотеки дій
+    stk = widget_rect(w, w.stacked)
+    tab_crop = QRect(0, tabs_rect.top() - 14, lp.width(), stk.bottom() - tabs_rect.top() + 22)
+    for tab, name in (("Система", "tab_system"), ("Медіа", "tab_media"), ("Клавіатура", "tab_keyboard"),
+                      ("Запуск", "tab_launch"), ("Макроси", "tab_macros")):
+        w.switch_tab(tab)
+        pump(120)
+        if name == "tab_macros":     # список макросів короткий — без порожнього низу
+            save(crop(grab_window(w), QRect(tab_crop.x(), tab_crop.y(), tab_crop.width(), 340)), name)
+            continue
+        save(crop(grab_window(w), tab_crop), name)
+    # YouTube і мікшер — нижче на вкладці «Медіа»
+    w.switch_tab("Медіа")
+    pump(80)
+    sc = w.stacked.currentWidget()
+    yt_title = next(lbl for lbl in sc.findChildren(main_window.QLabel) if "YouTube" in lbl.text())
+    sc.verticalScrollBar().setValue(yt_title.mapTo(sc.widget(), QPoint(0, 0)).y() - 10)
+    pump(120)
+    save(crop(grab_window(w), tab_crop), "tab_media_youtube")
+    mix_title = next(lbl for lbl in sc.findChildren(main_window.QLabel) if "окремих програм" in lbl.text())
+    sc.verticalScrollBar().setValue(mix_title.mapTo(sc.widget(), QPoint(0, 0)).y() - 140)
+    pump(120)
+    save(crop(grab_window(w), tab_crop), "tab_media_mixer")
+    sc.verticalScrollBar().setValue(0)
+
+    # 9. Віртуальна клавіатура
+    w.switch_tab("Клавіатура")
+    w.resize(1640, 900)            # клавіатура широка — на ширшому вікні видно її повністю
+    pump(200)
+    w.toggle_vkb()
+    pump(700)
+    for k in ("ctrl", "shift", "s"):
+        try:
+            w.handle_vkb_key(k)
+        except Exception:
+            pass
+    pump(150)
+    save(crop(grab_window(w), widget_rect(w, w.vkb_container, 6)), "virtual_keyboard")
+    w.toggle_vkb()
+    pump(700)
+    w.resize(1200, 750)
+    pump(300)
+    rp = widget_rect(w, w.right_panel)
+
+    # 10. Редактор макросу
+    w.switch_tab("Макроси")
+    pump(100)
+    mb = next(b for b in w.all_action_btns if b.val == "MACRO:Копіювати і вставити")
+    mb.click()
+    pump(600)
+    save(crop(grab_window(w), widget_rect(w, w.macro_editor, 10)), "macro_editor")
+    w.deselect_action()
+    pump(500)
+
+    # 11. Редактор групи мульти-запуску
+    w.switch_tab("Запуск")
+    pump(100)
+    w.edit_multi_group("Робочий ранок")
+    pump(600)
+    save(crop(grab_window(w), QRect(rp.left() + 10, rp.top() + 10, 400, 320)), "multi_launch")
+    w.multi_editor.hide_editor()
+    pump(500)
+
+    # 12. Меню профілю + розгорнута назва
+    w.switch_tab("Система")
+    pf = w.ui_profiles[0]
+    pr = widget_rect(w, w.profiles_scroll)
+    pm = grab_popup_after(400, lambda: pf.show_menu(pf.mapToGlobal(QPoint(0, 20))), w,
+                          QRect(pr.right() - 330, pr.top() - 20, 340, 440))
+    save(pm, "profile_menu")
+
+    # 13. Налаштування
+    from widgets import SettingsDialog
+    SettingsDialog.check_autostart = lambda self: True     # планувальник завдань Windows тут недоступний
+    w.device_connected, w.fw_version, w.hw_proto = True, "1.3.0", 3
+    dlg = SettingsDialog(w)
+    dlg.show()
+    pump(200)
+    save(dlg.grab(), "settings")
+    dlg.close()
+
+    # 14. OSD
+    w.osd.show_osd("volume", "Гучність системи", 0.62, icon_text="volume")
+    pump(250)
+    save(w.osd.grab(), "osd_volume")
+    w.osd.show_osd("profile", "Профіль: NumPad", icon_text="layers")
+    pump(250)
+    save(w.osd.grab(), "osd_profile")
+    w.osd.hide()
+
+    # 15. Меню значка в треї
+    menu = w.tray_icon.contextMenu()
+    menu.popup(QPoint(600, 400))
+    pump(200)
+    save(menu.grab(), "tray_menu")
+    menu.close()
+
+    # 16. Покрокові підказки
+    set_connected(w)
+    w.start_tour()
+    w.tour.go(2)
+    pump(200)
+    save(grab_window(w), "tour")
+    w.tour.finish(True)
+    pump(100)
+
+    # 17. Кнопка «Довідка» з меню
+    hb = w.btn_main_help
+    hr = widget_rect(w, hb)
+    pm = grab_popup_after(400, w.show_help_menu, w, QRect(0, 0, 440, 150))
+    save(pm, "help_menu")
+
+    w.cleanup_threads()
+    print("готово")
+
+
+def encoder_zones(enc):
+    """Енкодер ×3 з виносками до чотирьох зон."""
+    scale = 2.4
+    W, H = 800, 330
+    pm = QPixmap(int(W * 2), int(H * 2))
+    pm.setDevicePixelRatio(2)
+    pm.fill(QColor("#0a0a0a"))
+    p = QPainter(pm)
+    p.setRenderHint(QPainter.RenderHint.Antialiasing)
+    cx, cy = W / 2, H / 2 + 10
+    size = 90 * scale
+    p.save()
+    p.translate(cx - size / 2, cy - size / 2)
+    p.scale(scale, scale)
+    enc.render(p, QPoint(0, 0))
+    p.restore()
+
+    f = QFont("Inter", 12)
+    f.setBold(True)
+    small = QFont("Inter", 10)
+
+    def callout(anchor, text_pos, title, sub, align_right=False):
+        p.setPen(QPen(ACCENT, 1.6))
+        p.drawLine(QPointF(*anchor), QPointF(*text_pos))
+        p.setBrush(ACCENT)
+        p.drawEllipse(QPointF(*anchor), 3.5, 3.5)
+        tx, ty = text_pos
+        fm = QFontMetricsF(f)
+        w1 = fm.horizontalAdvance(title)
+        p.setFont(f)
+        p.setPen(QColor("#ffffff"))
+        x = tx - w1 - 8 if align_right else tx + 8
+        p.drawText(QPointF(x, ty - 2), title)
+        p.setFont(small)
+        p.setPen(QColor("#9aa4ae"))
+        w2 = QFontMetricsF(small).horizontalAdvance(sub)
+        x2 = tx - w2 - 8 if align_right else tx + 8
+        p.drawText(QPointF(x2, ty + 16), sub)
+
+    r = size / 2
+    callout((cx, cy - r * 0.78), (cx + 70, cy - r - 30), "Натискання", "верхня дуга: клік, 2× клік, утримання")
+    callout((cx - r * 0.72, cy + 4), (cx - r - 50, cy + 50), "Поворот ліворуч", "дія на кожен крок", align_right=True)
+    callout((cx + r * 0.72, cy + 4), (cx + r + 50, cy + 50), "Поворот праворуч", "дія на кожен крок")
+    callout((cx, cy), (cx - r - 50, cy - r + 10), "Крутилка (центр)", "гучність, прокрутка, Smart Dial", align_right=True)
+    p.end()
+    return pm
+
+
+if __name__ == "__main__":
+    main()
