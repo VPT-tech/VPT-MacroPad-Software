@@ -168,6 +168,41 @@ struct LegacyConfig {
   HidBinding encoders[NUM_ENC][2];
 };
 
+// Усі типи оголошено ДО першої функції: Arduino IDE сама вставляє оголошення (прототипи)
+// всіх функцій перед першою функцією скетчу, і типи з їхніх параметрів мають бути вже відомі.
+
+// Знімок налаштувань кнопки на момент натискання: відпускається саме те, що натиснули,
+// навіть якщо профіль змінився під час утримання.
+struct PressContext {
+  bool serialMode;          // true — кнопку повністю обробляє ПК
+  HidBinding slots[3];
+  uint8_t holdPrev;         // профіль, до якого повернутись після "утримання шару" (0xFF — немає)
+};
+
+// Неблокуюча черга відпускання клавіш
+struct PendingTapRelease {
+  bool active;
+  HidBinding binding;
+  unsigned long releaseAt;
+};
+const int PENDING_SLOTS = 8;
+
+// Макрос, що виконується
+const int MAX_RUNNING_MACROS = 4;
+const int MACRO_MAX_HELD = 8;
+struct MacroRun {
+  bool active;
+  uint8_t id;
+  int8_t btn;
+  bool loop;
+  uint16_t pc;
+  unsigned long waitUntil;
+  bool tapRelease;
+  HidBinding tapBinding;
+  HidBinding held[MACRO_MAX_HELD];
+  uint8_t heldCount;
+};
+
 StoredConfig cfg;
 ProfileConfig tempProfile;           // профіль понад 8 (лише в RAM)
 uint8_t curProfile = 0;              // активний профіль
@@ -218,13 +253,6 @@ uint8_t tapCount[NUM_BTNS];
 bool holdTriggered[NUM_BTNS];
 bool fastPathActive[NUM_BTNS];
 
-// Знімок налаштувань кнопки на момент натискання: відпускається саме те, що натиснули,
-// навіть якщо профіль змінився під час утримання.
-struct PressContext {
-  bool serialMode;          // true — кнопку повністю обробляє ПК
-  HidBinding slots[3];
-  uint8_t holdPrev;         // профіль, до якого повернутись після "утримання шару" (0xFF — немає)
-};
 PressContext pressCtx[NUM_BTNS];
 
 // ---------------- Енкодери (обробка в перериваннях) ----------------
@@ -267,29 +295,9 @@ void isrEnc2() { encoderIsr(2); }
 void (*const ENC_ISRS[NUM_ENC])() = {isrEnc0, isrEnc1, isrEnc2};
 
 // ---------------- Неблокуюча черга відпускання ----------------
-struct PendingTapRelease {
-  bool active;
-  HidBinding binding;
-  unsigned long releaseAt;
-};
-const int PENDING_SLOTS = 8;
 PendingTapRelease pendingReleases[PENDING_SLOTS];
 
 // ---------------- Макроси ----------------
-const int MAX_RUNNING_MACROS = 4;
-const int MACRO_MAX_HELD = 8;
-struct MacroRun {
-  bool active;
-  uint8_t id;
-  int8_t btn;
-  bool loop;
-  uint16_t pc;
-  unsigned long waitUntil;
-  bool tapRelease;
-  HidBinding tapBinding;
-  HidBinding held[MACRO_MAX_HELD];
-  uint8_t heldCount;
-};
 MacroRun macroRuns[MAX_RUNNING_MACROS];
 
 // ---------------- Serial ----------------

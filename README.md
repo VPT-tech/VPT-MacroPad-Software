@@ -123,6 +123,9 @@ node tests/extension/e2e.cjs
 Наскрізний тест (`tests/test_e2e_hw_sync.py`) запускає справжнє вікно `MacroPadPro` і `SerialThread`,
 підключені до прошивки, зібраної під хост, — і для поточної прошивки, і для старих 1.2 та 1.0
 (`tests/firmware_sim/legacy/`), щоб гарантувати сумісність з ще не оновленими платами.
+`tests/test_firmware_ide.py` компілює скетч після того самого кроку, який робить Arduino IDE
+(автоматичні оголошення функцій перед першою функцією, `tests/firmware_sim/arduino_ide_preprocess.py`):
+типи, що використовуються в параметрах функцій, мають бути оголошені до першої функції скетчу.
 
 ## Прошивка плати
 
@@ -138,11 +141,14 @@ node tests/extension/e2e.cjs
 1. *Файл → Параметри → Додаткові URL менеджера плат:*
    `https://github.com/earlephilhower/arduino-pico/releases/download/global/package_rp2040_index.json`
 2. *Інструменти → Плата → Менеджер плат* → встановити **Raspberry Pi Pico/RP2040/RP2350**
-   (Earle F. Philhower; перевірено з 6.3.2).
+   (Earle F. Philhower; перевірено з 6.0.0 і 6.3.2).
 3. Відкрити теку `firmware/VPT_MacroPad` (файл `.ino`), обрати *Плата: Raspberry Pi Pico*,
    *USB Stack: Pico SDK* (за замовчуванням), *Flash Size: 2MB (no FS)* — як за замовчуванням.
 4. Закрити програму VPT | Pad (вона тримає COM-порт), обрати порт і натиснути *Завантажити*.
    Якщо порт не видно — затиснути BOOTSEL під час підключення і обрати порт *UF2 Board*.
+
+Повідомлення *«Multiple libraries were found for Keyboard.h / Mouse.h»* — не помилка: IDE просто
+пише, що бере бібліотеки з пакета плати (так і має бути).
 
 Налаштування, збережені в платі, переживають перепрошивку (прошивка 1.3 переносить
 налаштування з 1.2 у профіль 1). Бібліотеки окремо встановлювати не потрібно — Keyboard,
