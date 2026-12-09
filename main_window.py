@@ -36,6 +36,7 @@ from icons import ICON_COLOR, ICON_MUTED, ICON_ACCENT, ICON_DANGER
 import html
 import hints
 import app_catalog
+import win_icons
 from hints import HintBubble, TooltipRouter, hint_html, dot
 
 ASSETS_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "assets")
@@ -719,6 +720,11 @@ class MacroPadPro(QMainWindow):
             QApplication.instance().removeEventFilter(self.tooltip_router)
             self.tooltip.hide()
         except (AttributeError, RuntimeError):
+            pass
+        try:
+            import app_picker
+            app_picker.shutdown_loader()
+        except Exception:
             pass
         thread_attrs = ('win_tracker', 'mute_poller', 'serial_thread', 'ws_thread', 'scanner', 'bg_updater', 'updater')
         for attr in thread_attrs:
@@ -2164,10 +2170,16 @@ class MacroPadPro(QMainWindow):
             path = action.split(":", 1)[1]
             if os.path.exists(path):
                 ic = self.icon_provider.icon(QFileInfo(path))
+                if ic.isNull():
+                    ic = win_icons.icon_for_action(action)
                 if not ic.isNull():
                     return ic
                 return icons.icon("folder" if os.path.isdir(path) else "app", ICON_MUTED)
             return icons.icon("warning", ICON_DANGER)
+        if action.startswith("APP:"):
+            ic = win_icons.icon_for_action(action)      # програми з Microsoft Store — як у меню «Пуск»
+            if not ic.isNull():
+                return ic
         return icons.icon("app", ICON_MUTED)
 
     def update_recents(self):

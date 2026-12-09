@@ -543,10 +543,14 @@ class MutePollerThread(QThread):
 
     @staticmethod
     def _open_endpoint(enumerator, flow, role, iface, clsctx):
+        """Інтерфейс гучності пристрою за замовчуванням.
+        Лише QueryInterface, а не ctypes.cast: cast створює другий Python-об'єкт на той самий
+        COM-вказівник без AddRef, і при збиранні сміття Release() викликався двічі — об'єкт
+        звільнявся передчасно, а програма згодом падала з access violation (FATAL_CRASH.txt)."""
         try:
             d = enumerator.GetDefaultAudioEndpoint(flow, role)
             i = d.Activate(iface._iid_, clsctx, None)
-            return ctypes.cast(i, ctypes.POINTER(iface))
+            return i.QueryInterface(iface)
         except Exception:
             return None
 

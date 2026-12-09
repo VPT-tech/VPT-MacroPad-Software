@@ -15,6 +15,7 @@ from PySide6.QtWidgets import (QDialog, QVBoxLayout, QHBoxLayout, QLabel, QLineE
 
 import app_catalog
 import icons
+import win_icons
 from config import ACCENT, BG_MAIN, TEXT_MAIN, TEXT_SUB
 from icons import ICON_MUTED
 
@@ -22,11 +23,26 @@ ROLE_ENTRY = Qt.ItemDataRole.UserRole + 1
 
 
 class _StoreLoader(QThread):
-    """Get-StartApps (кілька секунд) — один раз за сеанс, у фоні; результат кешується."""
-    loaded = Signal(list)
+    """Get-StartApps (кілька секунд) і іконки програм з Microsoft Store — один раз за сеанс,
+    у фоні (COM ініціалізовано в цьому потоці); результат кешується."""
+    loaded = Signal(list, dict)
 
     def run(self):
-        self.loaded.emit(app_catalog.query_start_apps())
+        inited = app_catalog._com_init()
+        apps, pixels = [], {}
+        try:
+            apps = app_catalog.query_start_apps()
+            menu = app_catalog.scan_start_menu()
+            for e in app_catalog.merge_catalog(menu, apps):
+                if e.source == "store":
+                    px = win_icons.shell_icon_pixels(win_icons.apps_folder_name(e.action.split(":", 1)[1]))
+                    if px:
+                        pixels[e.action] = px
+        except Exception:
+            pass
+        finally:
+            app_catalog._com_uninit(inited)
+        self.loaded.emit(apps, pixels)
 
 
 _store_cache = {"apps": None}
@@ -39,11 +55,20 @@ def _start_store_loader():
         return _loader
     _loader = _StoreLoader()
 
-    def done(apps):
+    def done(apps, pixels):
+        for action, px in pixels.items():
+            win_icons.remember_pixels(action, px)     # QIcon — у GUI-потоці
         _store_cache["apps"] = apps
     _loader.loaded.connect(done)
     _loader.start()
     return _loader
+
+
+def shutdown_loader(timeout_ms=3000):
+    """Перед виходом: дочекатися фонового завантаження (інакше Qt аварійно завершить процес,
+    знищуючи потік, що ще працює)."""
+    if _loader is not None and _loader.isRunning():
+        _loader.wait(timeout_ms)
 
 
 def pick_file(parent, title="Виберіть файл", folder=False, start_dir=None):
@@ -205,6 +230,10 @@ class AppPickerDialog(QDialog):
                 it.setSelected(True)
             if e.path:
                 self._icon_queue.append(it)
+            else:
+                cached = win_icons._icon_cache.get(e.action)
+                if cached is not None and not cached.isNull():
+                    it.setIcon(cached)
         self.apply_filter(self.search.text())
         self._update_status()
         QTimer.singleShot(0, self._load_icons_chunk)
@@ -218,13 +247,15 @@ class AppPickerDialog(QDialog):
             try:
                 e = it.data(ROLE_ENTRY)
                 ic = self.icon_provider.icon(QFileInfo(e.path))
+                if ic.isNull():
+                    ic = win_icons.icon_for_action(e.action)     # як у меню «Пуск»
                 if not ic.isNull():
                     it.setIcon(ic)
             except RuntimeError:
                 return
         QTimer.singleShot(0, self._load_icons_chunk)
 
-    def _on_store_loaded(self, apps):
+    def _on_store_loaded(self, apps, _pixels=None):
         try:
             self.set_entries(app_catalog.merge_catalog(app_catalog.scan_start_menu(self._menu_dirs), apps))
         except RuntimeError:

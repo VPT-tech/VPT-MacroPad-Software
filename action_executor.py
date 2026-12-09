@@ -525,7 +525,7 @@ class ActionExecutor(QObject):
             e = AudioUtilities.GetDeviceEnumerator()
             d = e.GetDefaultAudioEndpoint(EDataFlow.eCapture.value, ERole.eMultimedia.value)
             i = d.Activate(IAudioEndpointVolume._iid_, CLSCTX_ALL, None)
-            vc = ctypes.cast(i, ctypes.POINTER(IAudioEndpointVolume))
+            vc = i.QueryInterface(IAudioEndpointVolume)   # не ctypes.cast — див. MutePollerThread._open_endpoint
             new_state = 0 if vc.GetMute() != 0 else 1
             vc.SetMute(new_state, None)
             is_muted = (new_state == 1)

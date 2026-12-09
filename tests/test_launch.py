@@ -259,3 +259,37 @@ def test_picker_dialog_search_and_store_apps(qapp, tmp_path, monkeypatch):
     dlg.search.setText("spo")
     dlg.search.returnPressed.emit()          # Enter у пошуку — перша знайдена програма
     assert [e.action for e in dlg.selected_entries()] == ["APP:SpotifyAB.SpotifyMusic_zpdnekdrzrea0!Spotify"]
+
+
+# ------------------------------------------------------------------ іконки
+def test_shell_icon_pixels_become_a_proper_icon(qapp):
+    import win_icons
+    w = h = 4
+    red_opaque = bytes([0, 0, 255, 255]) * (w * h)            # BGRA
+    ic = win_icons.pixels_to_icon((w, h, red_opaque))
+    img = ic.pixmap(4, 4).toImage()
+    assert not ic.isNull() and img.pixelColor(1, 1).red() == 255 and img.pixelColor(1, 1).alpha() == 255
+    no_alpha = bytes([0, 255, 0, 0]) * (w * h)                # старі іконки без альфа-каналу — непрозорі
+    img2 = win_icons.pixels_to_icon((w, h, no_alpha)).pixmap(4, 4).toImage()
+    assert img2.pixelColor(2, 2).green() == 255 and img2.pixelColor(2, 2).alpha() == 255
+    assert win_icons.pixels_to_icon(None).isNull()
+
+
+def test_store_app_icon_falls_back_to_generic_and_is_cached(window, monkeypatch):
+    import win_icons
+    calls = []
+    monkeypatch.setattr(win_icons, "shell_icon_pixels", lambda name, size=48: calls.append(name) or None)
+    win_icons._icon_cache.pop("APP:Test.App!App", None)
+    assert not window.launch_icon("APP:Test.App!App").isNull()     # загальна іконка, а не порожньо
+    window.launch_icon("APP:Test.App!App")
+    assert calls == ["shell:AppsFolder\\Test.App!App"]             # оболонку питаємо один раз
+
+
+def test_store_icons_from_background_loader_are_used(window, monkeypatch, qapp):
+    import win_icons
+    px = (2, 2, bytes([255, 0, 0, 255]) * 4)
+    win_icons._icon_cache.pop("APP:Spotify!App", None)
+    win_icons.remember_pixels("APP:Spotify!App", px)
+    monkeypatch.setattr(win_icons, "shell_icon_pixels", lambda *a, **k: None)
+    img = window.launch_icon("APP:Spotify!App").pixmap(2, 2).toImage()
+    assert img.pixelColor(0, 0).blue() == 255
