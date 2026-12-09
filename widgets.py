@@ -2401,7 +2401,7 @@ class MultiLaunchEditor(QFrame):
         items = self.main_app.config.get("MULTI_LAUNCH", {}).get(self.current_group, [])
         
         if not items:
-            lbl = QLabel("Тут поки порожньо.\nДодайте файли чи посилання.")
+            lbl = QLabel("Тут поки порожньо.\nДодайте програми, папки чи сайти.")
             lbl.setStyleSheet("color: #666; font-style: italic; border: none;")
             lbl.setAlignment(Qt.AlignmentFlag.AlignCenter)
             self.content_layout.addWidget(lbl)
@@ -2426,28 +2426,20 @@ class MultiLaunchEditor(QFrame):
             row_lay.setContentsMargins(10, 5, 8, 5)
             row_lay.setSpacing(6)
             
-            is_url = action_str.startswith("URL:")
-            val_clean = action_str.split(":", 1)[1]
-            
+            import app_catalog
+            val_clean = app_catalog.display_name(action_str, self.main_app.config.get("LABELS", {}))
+
             lbl_icon = QLabel()
             lbl_icon.setStyleSheet("border: none; background: transparent;")
             lbl_icon.setFixedSize(24, 24)
             lbl_icon.setAlignment(Qt.AlignmentFlag.AlignCenter)
-            
-            if is_url:
-                lbl_icon.setPixmap(icons.pixmap("globe", 20, ICON_COLOR))
+            lbl_icon.setPixmap(self.main_app.launch_icon(action_str).pixmap(22, 22))
+            if action_str.startswith("EXE:") and not os.path.exists(action_str.split(":", 1)[1]):
+                lbl_icon.setToolTip("Файл не знайдено — програму видалено або переміщено")
             else:
-                path = val_clean
-                val_clean = path.replace("\\", "/").split("/")[-1]
-                if os.path.exists(path):
-                    icon = self.main_app.icon_provider.icon(QFileInfo(path))
-                    lbl_icon.setPixmap(icon.pixmap(24, 24))
-                else:
-                    # файл/папку не знайдено — показуємо приглушену іконку
-                    lbl_icon.setPixmap(icons.pixmap("folder" if "." not in val_clean else "warning", 20,
-                                                    ICON_MUTED if "." not in val_clean else ICON_DANGER))
-                    lbl_icon.setToolTip("Шлях не знайдено")
-            
+                lbl_icon.setToolTip(action_str.split(":", 1)[1] if not action_str.startswith("APP:")
+                                    else "Програма з меню «Пуск»")
+
             lbl_text = QLabel(val_clean)
             lbl_text.setStyleSheet("border: none; background: transparent; color: #ddd; font-weight: bold;")
             lbl_text.setWordWrap(True)
@@ -2500,32 +2492,45 @@ class MultiLaunchEditor(QFrame):
 
     def show_add_menu(self):
         menu = QMenu(self)
-        a_exe = menu.addAction(icons.icon("app", ICON_COLOR), "Додати програму (.exe)")
-        a_folder = menu.addAction(icons.icon("folder", ICON_COLOR), "Додати папку")
-        a_url = menu.addAction(icons.icon("globe", ICON_COLOR), "Додати посилання (URL)")
-        
+        a_exe = menu.addAction(icons.icon("app", ICON_COLOR), "Програму…")
+        a_folder = menu.addAction(icons.icon("folder", ICON_COLOR), "Папку…")
+        a_url = menu.addAction(icons.icon("globe", ICON_COLOR), "Сайт або посилання…")
+
         action = menu.exec(self.btn_add.mapToGlobal(self.btn_add.rect().bottomLeft()))
         if action == a_exe:
-            from PySide6.QtWidgets import QFileDialog
-            path, _ = QFileDialog.getOpenFileName(self, "Виберіть програму", "", "Programs (*.exe);;All Files (*)")
-            if path: self.add_item(f"EXE:{path}")
+            self.add_programs()
         elif action == a_folder:
-            from PySide6.QtWidgets import QFileDialog
-            path = QFileDialog.getExistingDirectory(self, "Виберіть папку")
-            if path: self.add_item(f"EXE:{path}")
+            from app_picker import pick_file
+            path = pick_file(self, "Виберіть папку", folder=True)
+            if path:
+                self.add_item(f"EXE:{path}")
         elif action == a_url:
             from PySide6.QtWidgets import QInputDialog
-            text, ok = QInputDialog.getText(self, "Посилання", "Введіть URL:")
-            if ok and text:
-                self.add_item(f"URL:{text}")
+            text, ok = QInputDialog.getText(self, "Посилання", "Адреса сайту або посилання (steam://, mailto: …):")
+            if ok and text.strip():
+                self.add_item(f"URL:{text.strip()}")
 
-    def add_item(self, val):
+    def add_programs(self):
+        """Програми зі списку встановлених (можна кілька одразу) — в кінець групи."""
+        from app_picker import AppPickerDialog
+        dlg = AppPickerDialog(self, multi=True, icon_provider=self.main_app.icon_provider)
+        if not dlg.exec():
+            return
+        labels = self.main_app.config.setdefault("LABELS", {})
+        for e in dlg.selected_entries():
+            labels[e.action] = e.name
+            self.add_item(e.action, render=False)
+        self.main_app.save_config()
+        self.render()
+
+    def add_item(self, val, render=True):
         if self.current_group:
             group = self.main_app.config.get("MULTI_LAUNCH", {}).get(self.current_group, [])
             group.append({"action": val, "delay": 0.5})
             self.main_app.config["MULTI_LAUNCH"][self.current_group] = group
             self.main_app.save_config()
-            self.render()
+            if render:
+                self.render()
 
     def delete_item(self, index):
         if self.current_group:

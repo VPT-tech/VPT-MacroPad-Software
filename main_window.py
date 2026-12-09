@@ -35,6 +35,7 @@ import icons
 from icons import ICON_COLOR, ICON_MUTED, ICON_ACCENT, ICON_DANGER
 import html
 import hints
+import app_catalog
 from hints import HintBubble, TooltipRouter, hint_html, dot
 
 ASSETS_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "assets")
@@ -793,7 +794,7 @@ class MacroPadPro(QMainWindow):
         if not config_data:
             default_profiles = [copy.deepcopy(p) for p in BUILTIN_PRESETS.values()]
             config_data = {
-                "RECENTS": {"EXE": [], "URL": [], "TEXT": []},
+                "RECENTS": {"EXE": [], "APP": [], "URL": [], "TEXT": []},
                 "MACROS": {},
                 "MULTI_LAUNCH": {},
                 "PROFILES": default_profiles,
@@ -806,7 +807,7 @@ class MacroPadPro(QMainWindow):
         if "MACROS" not in config_data: config_data["MACROS"] = {}
         if "MULTI_LAUNCH" not in config_data: config_data["MULTI_LAUNCH"] = {}
         if not isinstance(config_data.get("RECENTS"), dict): config_data["RECENTS"] = {}
-        for rk in ("EXE", "URL", "TEXT"):
+        for rk in ("EXE", "APP", "URL", "TEXT"):
             if not isinstance(config_data["RECENTS"].get(rk), list):
                 config_data["RECENTS"][rk] = []
         if not isinstance(config_data.get("MACROS"), dict): config_data["MACROS"] = {}
@@ -823,6 +824,7 @@ class MacroPadPro(QMainWindow):
             profiles = [copy.deepcopy(p) for p in BUILTIN_PRESETS.values()]
         config_data["PROFILES"] = profiles
         if "show_osd" not in config_data: config_data["show_osd"] = True
+        if not isinstance(config_data.get("LABELS"), dict): config_data["LABELS"] = {}
 
         return config_data
 
@@ -1277,7 +1279,7 @@ class MacroPadPro(QMainWindow):
         if val.startswith("MACRO:"): return f"Макрос: {val.split(':', 1)[1]}"
         if val.startswith("MULTI:"): return f"Мульти: {val.split(':', 1)[1]}"
         if val.startswith("URL:"): return val.split(":", 1)[1]
-        if val.startswith("EXE:"): return os.path.basename(val.split(":", 1)[1]).replace(".exe", "")
+        if val.startswith(("EXE:", "APP:")): return self.launch_label(val)
         return val
 
     # ------------------------------------------------------------------ довідка
@@ -1406,6 +1408,8 @@ class MacroPadPro(QMainWindow):
                 item = layout.takeAt(0)
                 widget = item.widget()
                 if widget:
+                    if widget in self.all_action_btns:
+                        self.all_action_btns.remove(widget)
                     widget.deleteLater()
                 elif item.layout():
                     self.clear_layout(item.layout())
@@ -1970,6 +1974,7 @@ class MacroPadPro(QMainWindow):
         h_txt = QHBoxLayout()
         self.inp_quick_text = QLineEdit()
         self.inp_quick_text.setPlaceholderText("Введіть текст або шаблон...")
+        self.inp_quick_text.returnPressed.connect(lambda: self.add_recent("TEXT", self.inp_quick_text.text()))
         h_txt.addWidget(self.inp_quick_text, stretch=1)
         btn_add_txt = QPushButton("Додати")
         btn_add_txt.setCursor(QCursor(Qt.CursorShape.PointingHandCursor))
@@ -1984,24 +1989,30 @@ class MacroPadPro(QMainWindow):
         self.update_texts_list()
 
         l = self.create_scroll_tab()
-        self.add_title(l, "Додати нове")
-        btn_exe = QPushButton("Огляд .exe файлу...")
-        btn_exe.setIcon(icons.icon("folder", ICON_COLOR))
-        btn_exe.setIconSize(QSize(18, 18))
-        btn_exe.clicked.connect(self.pick_exe)
-        l.addWidget(btn_exe)
+        self.add_title(l, "Програми")
+        btn_pick = QPushButton("Вибрати програму…")
+        btn_pick.setIcon(icons.icon("app", ICON_COLOR))
+        btn_pick.setIconSize(QSize(18, 18))
+        btn_pick.setFixedHeight(45)
+        btn_pick.setCursor(QCursor(Qt.CursorShape.PointingHandCursor))
+        btn_pick.setStyleSheet(f"background-color: {BG_HOVER}; border: 1px solid {ACCENT};")
+        btn_pick.setToolTip("Усі програми з меню «Пуск» (зокрема з Microsoft Store) з пошуком. "
+                            "Портативну програму чи ярлик — кнопкою «Інший файл…» у вікні вибору.")
+        btn_pick.clicked.connect(self.pick_programs)
+        self.btn_pick_programs = btn_pick
+        l.addWidget(btn_pick)
 
+        self.add_title(l, "Сайти та посилання")
         h_url = QHBoxLayout()
         self.inp_url = QLineEdit()
-        self.inp_url.setPlaceholderText("https://youtube.com")
+        self.inp_url.setPlaceholderText("youtube.com, steam://… або mailto:…")
+        self.inp_url.returnPressed.connect(lambda: self.add_recent("URL", self.inp_url.text()))
         h_url.addWidget(self.inp_url)
-        btn_url = QPushButton("Додати URL")
+        btn_url = QPushButton("Додати")
+        btn_url.setCursor(QCursor(Qt.CursorShape.PointingHandCursor))
         btn_url.clicked.connect(lambda: self.add_recent("URL", self.inp_url.text()))
         h_url.addWidget(btn_url)
         l.addLayout(h_url)
-
-        self.add_title(l, "Швидкий запуск")
-        self.add_action(l, "Spotify", "CMD:start spotify:")
 
         self.recents_widget = QWidget()
         self.recents_layout = QVBoxLayout(self.recents_widget)
@@ -2014,6 +2025,7 @@ class MacroPadPro(QMainWindow):
         h_multi = QHBoxLayout()
         self.inp_multi_name = QLineEdit()
         self.inp_multi_name.setPlaceholderText("Назва групи...")
+        self.inp_multi_name.returnPressed.connect(self.create_multi_group)
         h_multi.addWidget(self.inp_multi_name, stretch=1)
 
         btn_create_multi = QPushButton("Створити")
@@ -2033,6 +2045,7 @@ class MacroPadPro(QMainWindow):
 
         self.inp_macro_name = QLineEdit()
         self.inp_macro_name.setPlaceholderText("Назва макросу...")
+        self.inp_macro_name.returnPressed.connect(self.create_new_macro)
         ma.addWidget(self.inp_macro_name)
 
         h_mac = QHBoxLayout()
@@ -2140,21 +2153,56 @@ class MacroPadPro(QMainWindow):
             short_txt = txt if len(txt) <= 22 else txt[:22] + "..."
             self.add_deletable_item(self.texts_layout, short_txt, f"TEXT:{txt}", self.delete_recent)
 
+    def launch_label(self, action):
+        return app_catalog.display_name(action, self.config.get("LABELS", {}))
+
+    def launch_icon(self, action):
+        """Іконка для програми / файла / сайту у списках запуску."""
+        if action.startswith("URL:"):
+            return icons.icon("globe", ICON_MUTED)
+        if action.startswith("EXE:"):
+            path = action.split(":", 1)[1]
+            if os.path.exists(path):
+                ic = self.icon_provider.icon(QFileInfo(path))
+                if not ic.isNull():
+                    return ic
+                return icons.icon("folder" if os.path.isdir(path) else "app", ICON_MUTED)
+            return icons.icon("warning", ICON_DANGER)
+        return icons.icon("app", ICON_MUTED)
+
     def update_recents(self):
         self.clear_layout(self.recents_layout)
-        if self.config["RECENTS"]["EXE"] or self.config["RECENTS"]["URL"]:
+        rec = self.config["RECENTS"]
+        programs = [f"EXE:{p}" for p in rec.get("EXE", [])] + [f"APP:{a}" for a in rec.get("APP", [])]
+        if programs or rec.get("URL"):
             self.add_title(self.recents_layout, "Збережені програми та посилання")
-            for ru in reversed(self.config["RECENTS"]["URL"]):
-                # У цьому списку змішані сайти й програми: програми мають власну іконку,
-                # сайти — глобус, щоб їх було видно з першого погляду
+            # програми — за абеткою (легко знайти), сайти — новіші вгорі
+            for act in sorted(programs, key=lambda a: self.launch_label(a).lower()):
+                self.add_deletable_item(self.recents_layout, self.launch_label(act), act, self.delete_recent,
+                                        self.launch_icon(act))
+            for ru in reversed(rec.get("URL", [])):
                 self.add_deletable_item(self.recents_layout, ru, f"URL:{ru}", self.delete_recent,
                                         icons.icon("globe", ICON_MUTED))
-            for re in reversed(self.config["RECENTS"]["EXE"]):
-                clean_exe = os.path.basename(re).replace(".exe", "")
-                icon = QIcon()
-                if os.path.exists(re):
-                    icon = self.icon_provider.icon(QFileInfo(re))
-                self.add_deletable_item(self.recents_layout, clean_exe, f"EXE:{re}", self.delete_recent, icon)
+
+    def pick_programs(self):
+        """Вибір програм зі списку встановлених (меню «Пуск» + Microsoft Store) у збережені."""
+        from app_picker import AppPickerDialog
+        dlg = AppPickerDialog(self, multi=True, icon_provider=self.icon_provider)
+        if not dlg.exec():
+            return
+        picked = dlg.selected_entries()
+        labels = self.config.setdefault("LABELS", {})
+        for e in picked:
+            labels[e.action] = e.name
+            kind, val = e.action.split(":", 1)
+            self.add_recent(kind, val, refresh=False)
+        self.save_config()
+        self.update_recents()
+        if len(picked) == 1:     # одну програму одразу вибрано — лишилось клікнути кнопку макета
+            e = picked[0]
+            btn = next((b for b in self.findChildren(QPushButton, "actionBtn")
+                        if getattr(b, "val", None) == e.action), None)
+            self.stage_action(e.name, e.action, btn)
 
     def clean_dead_links(self, deleted_val):
         changed = False
@@ -2194,10 +2242,11 @@ class MacroPadPro(QMainWindow):
             if url in self.config["RECENTS"]["URL"]:
                 self.config["RECENTS"]["URL"].remove(url)
             self.update_recents()
-        elif val.startswith("EXE:"):
-            exe = val.split(":", 1)[1]
-            if exe in self.config["RECENTS"]["EXE"]:
-                self.config["RECENTS"]["EXE"].remove(exe)
+        elif val.startswith(("EXE:", "APP:")):
+            kind, item = val.split(":", 1)
+            if item in self.config["RECENTS"].get(kind, []):
+                self.config["RECENTS"][kind].remove(item)
+            self.config.get("LABELS", {}).pop(val, None)
             self.update_recents()
         elif val.startswith("TEXT:"):
             txt = val.split(":", 1)[1]
@@ -2208,16 +2257,21 @@ class MacroPadPro(QMainWindow):
         self.clean_dead_links(val)
         self.save_config()
 
-    def add_recent(self, r_type, val):
-        if not val:
+    RECENTS_LIMIT = 50
+
+    def add_recent(self, r_type, val, refresh=True):
+        val = (val or "").strip() if r_type != "TEXT" else (val or "")
+        if not val.strip():
             return
         if r_type not in self.config["RECENTS"]:
             self.config["RECENTS"][r_type] = []
         if val not in self.config["RECENTS"][r_type]:
             self.config["RECENTS"][r_type].append(val)
-            if len(self.config["RECENTS"][r_type]) > 10:
+            if len(self.config["RECENTS"][r_type]) > self.RECENTS_LIMIT:
                 self.config["RECENTS"][r_type].pop(0)
             self.save_config()
+        if not refresh:
+            return
         if r_type == "URL":
             self.inp_url.clear()
             self.update_recents()
@@ -2536,11 +2590,6 @@ class MacroPadPro(QMainWindow):
 
         self.btn_assign.style().unpolish(self.btn_assign)
         self.btn_assign.style().polish(self.btn_assign)
-
-    def pick_exe(self):
-        p, _ = QFileDialog.getOpenFileName(self, "Виберіть програму", "", "Programs (*.exe);;All Files (*)")
-        if p:
-            self.add_recent("EXE", p)
 
     def commit_assignment(self):
         if not self.selected_btn or not self.staged_val:

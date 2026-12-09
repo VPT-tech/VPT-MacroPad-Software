@@ -10,6 +10,7 @@
 | `action_executor.py` | Виконання дій: Tap / Double-Tap / Hold, енкодери, макроси |
 | `threads.py` | Фонові потоки: Serial, аудіо-мікшер, активне вікно, WebSocket (YouTube) |
 | `widgets.py`, `config.py`, `utils.py`, `updater.py` | UI-віджети, пресети/мапінги, WinAPI-утиліти, оновлення |
+| `app_catalog.py`, `app_picker.py` | Встановлені програми (меню «Пуск» + Microsoft Store), вікно вибору програм, запуск програм / сайтів / груп |
 | `hints.py`, `tour.py` | Підказки зі стрілкою (пояснення до дій, кнопок, енкодерів) і покрокові підказки по вікну |
 | `docs/manual/` | Джерело інструкції користувача (`assets/manual.pdf`): HTML, знімки екрана, шрифти |
 | `firmware/VPT_MacroPad/` | Прошивка RP2040 (Arduino-Pico core) — вихідний код для Arduino IDE |

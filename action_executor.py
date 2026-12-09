@@ -14,8 +14,6 @@ import json
 import time
 import queue
 import threading
-import webbrowser
-import subprocess
 import ctypes
 import pyautogui
 
@@ -23,6 +21,7 @@ from PySide6.QtCore import QObject, QTimer, Signal, Slot
 from comtypes import CLSCTX_ALL, CoInitialize
 from pycaw.pycaw import AudioUtilities, IAudioEndpointVolume
 from config import yt_command_for_action, yt_command_for_rotation
+import app_catalog
 from utils import (win_key_event, win_hotkey, win_hotkey_down, win_hotkey_up,
                    send_unicode_text, move_mouse_abs, set_monitor_brightness, get_monitor_brightness)
 
@@ -122,13 +121,23 @@ class ActionExecutor(QObject):
                 pass
 
     @staticmethod
-    def _launch(fn, *args):
+    def _launch(fn, *args, **kwargs):
         def _run():
             try:
-                fn(*args)
+                fn(*args, **kwargs)
             except Exception:
                 pass
         threading.Thread(target=_run, daemon=True).start()
+
+    def _launch_actions(self, actions_with_delays):
+        """Запуск програм / сайтів / груп (app_catalog): окремий потік з COM, робоча тека програми,
+        а якщо файл зник — попередження в OSD замість тиші."""
+        def on_error(msg):
+            try:
+                self.app.trigger_osd("status", msg, is_danger=True, icon_text="warning")
+            except Exception:
+                pass
+        app_catalog.launch_in_background(actions_with_delays, on_error)
 
     def _app_vol_worker(self):
         CoInitialize()
@@ -653,33 +662,14 @@ class ActionExecutor(QObject):
 
         elif act.startswith("MULTI:"):
             g_name = act.split(":", 1)[1]
-            items = list(self.app.config.get("MULTI_LAUNCH", {}).get(g_name, []))
-
-            def launch_items(item_list):
-                for idx, item_data in enumerate(item_list):
-                    if isinstance(item_data, str):
-                        action_str, delay_val = item_data, 0.5
-                    elif isinstance(item_data, dict):
-                        action_str = item_data.get("action", "")
-                        delay_val = item_data.get("delay", 0.5)
-                    else:
-                        continue
-                    try:
-                        if action_str.startswith("URL:"):
-                            webbrowser.open(self._normalize_url(action_str.split(":", 1)[1]))
-                        elif action_str.startswith("EXE:"):
-                            exe_path = action_str.split(":", 1)[1]
-                            if os.path.exists(exe_path):
-                                os.startfile(exe_path)
-                    except Exception:
-                        pass
-                    if idx < len(item_list) - 1:
-                        try:
-                            time.sleep(max(0.0, min(60.0, float(delay_val))))
-                        except (TypeError, ValueError):
-                            time.sleep(0.5)
-
-            self._launch(launch_items, items)
+            seq = []
+            for item_data in self.app.config.get("MULTI_LAUNCH", {}).get(g_name, []):
+                if isinstance(item_data, str):
+                    seq.append((item_data, 0.5))
+                elif isinstance(item_data, dict) and item_data.get("action"):
+                    seq.append((item_data["action"], item_data.get("delay", 0.5)))
+            if seq:
+                self._launch_actions(seq)
 
         elif act.startswith("SYS:"):
             parts = act.split(":")
@@ -723,16 +713,8 @@ class ActionExecutor(QObject):
         elif act.startswith("TEXT:"):
             self._inject(send_unicode_text, act.split(":", 1)[1])
 
-        elif act.startswith("URL:"):
-            self._launch(webbrowser.open, self._normalize_url(act.split(":", 1)[1]))
-
-        elif act.startswith("EXE:"):
-            exe_path = act.split(":", 1)[1]
-            if os.path.exists(exe_path):
-                self._launch(os.startfile, exe_path)
-
-        elif act.startswith("CMD:"):
-            self._launch(subprocess.Popen, act.split(":", 1)[1], shell=True)
+        elif act.startswith(("URL:", "EXE:", "APP:", "CMD:")):
+            self._launch_actions([(act, 0)])
 
         elif act.startswith("EXT:"):
             self._send_yt(yt_command_for_action(act))
@@ -751,10 +733,7 @@ class ActionExecutor(QObject):
 
     @staticmethod
     def _normalize_url(url):
-        url = url.strip()
-        if not url.lower().startswith(("http://", "https://")):
-            url = "https://" + url
-        return url
+        return app_catalog.normalize_url(url)
 
     def play_macro(self, events, key_id, stop_event, loop=False, cycle_delay=100):
         pressed_keys = set()

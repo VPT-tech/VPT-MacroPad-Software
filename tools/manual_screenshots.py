@@ -156,10 +156,15 @@ def main():
     # демонстраційні дані: тексти, посилання, група, макроси
     w.add_recent("TEXT", "З повагою, Олена")
     w.add_recent("URL", "https://youtube.com")
+    for app_id, name in (("SpotifyAB.SpotifyMusic_zpdnekdrzrea0!Spotify", "Spotify"),
+                         ("com.squirrel.AnthropicClaude.claude", "Claude"),
+                         ("TelegramDesktop!App", "Telegram")):
+        w.config["LABELS"][f"APP:{app_id}"] = name
+        w.add_recent("APP", app_id)
     w.config["MULTI_LAUNCH"]["Робочий ранок"] = [
         {"action": "URL:https://mail.google.com", "delay": 0.5},
         {"action": "URL:https://calendar.google.com", "delay": 1.0},
-        {"action": "URL:https://web.telegram.org", "delay": 0.5}]
+        {"action": "APP:TelegramDesktop!App", "delay": 0.5}]
     w.config["MACROS"]["Копіювати і вставити"] = json.dumps({"mode": "One Shot", "events": [
         {"type": "hotkey", "val": "ctrl+c"}, {"type": "delay", "val": 150, "unit": "мс"},
         {"type": "tap", "val": "end"}, {"type": "delay", "val": 50, "unit": "мс"},
@@ -322,6 +327,9 @@ def main():
     w.multi_editor.hide_editor()
     pump(500)
 
+    # 11б. Вибір програми (каталог меню «Пуск» — демонстраційний, у Windows він справжній)
+    save(app_picker_shot(), "app_picker")
+
     # 12. Меню профілю + розгорнута назва
     w.switch_tab("Система")
     pf = w.ui_profiles[0]
@@ -373,6 +381,40 @@ def main():
 
     w.cleanup_threads()
     print("готово")
+
+
+def app_picker_shot():
+    import app_picker
+    from PySide6.QtWidgets import QFileIconProvider
+    demo = tempfile.mkdtemp(prefix="vpt_startmenu_")
+    for rel in ("Anthropic/Claude.lnk", "Discord Inc/Discord.lnk", "Google Chrome.lnk", "OBS Studio.lnk",
+                "Steam/Steam.lnk", "Telegram Desktop/Telegram.lnk", "Visual Studio Code.lnk", "Notepad++.lnk",
+                "Adobe Photoshop 2025.lnk", "DaVinci Resolve.lnk", "Microsoft Word.lnk", "Microsoft Excel.lnk"):
+        path = os.path.join(demo, rel)
+        os.makedirs(os.path.dirname(path), exist_ok=True)
+        open(path, "wb").close()
+    app_picker._store_cache["apps"] = [("Spotify", "SpotifyAB.SpotifyMusic_zpdnekdrzrea0!Spotify"),
+                                       ("Калькулятор", "Microsoft.WindowsCalculator_8wekyb3d8bbwe!App"),
+                                       ("WhatsApp", "5319275A.WhatsAppDesktop_cv1g1gvanyjgm!App")]
+
+    class _Icons(QFileIconProvider):          # у Linux немає іконок програм Windows — однакова «програма»
+        def icon(self, *_a):
+            return icons_mod.icon("app", "#9aa4ae")
+    import icons as icons_mod
+    dlg = app_picker.AppPickerDialog(None, multi=True, icon_provider=_Icons(), menu_dirs=[demo])
+    dlg.resize(500, 560)
+    dlg.show()
+    pump(300)
+    dlg.search.setText("s")
+    pump(50)
+    dlg.search.setText("")
+    for i in range(dlg.list.count()):
+        if dlg.list.item(i).text() in ("Claude", "Discord"):
+            dlg.list.item(i).setSelected(True)
+    pump(200)
+    pm = dlg.grab()
+    dlg.close()
+    return pm
 
 
 def encoder_zones(enc):

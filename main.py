@@ -54,6 +54,19 @@ try:
 except Exception:
     pass
 
+def install_qt_translations(app):
+    """Стандартні вікна Qt (вибір файла, кнопки «Так / Ні / Скасувати») — українською."""
+    from PySide6.QtCore import QTranslator, QLibraryInfo, QLocale
+    try:
+        tr = QTranslator(app)
+        if tr.load(QLocale(QLocale.Language.Ukrainian, QLocale.Country.Ukraine), "qtbase", "_",
+                   QLibraryInfo.path(QLibraryInfo.LibraryPath.TranslationsPath)):
+            app.installTranslator(tr)
+            app._qt_translator = tr
+    except Exception:
+        log.warning("Qt translations not loaded", exc_info=True)
+
+
 def global_exception_handler(exc_type, exc_value, exc_traceback):
     log.error("unhandled exception", exc_info=(exc_type, exc_value, exc_traceback))
     try:
@@ -69,6 +82,7 @@ if __name__ == "__main__":
     log.info("start: %s (frozen=%s, args=%s)", sys.executable, getattr(sys, "frozen", False), sys.argv[1:])
     sys.excepthook = global_exception_handler
     app = QApplication(sys.argv)
+    install_qt_translations(app)
     app.aboutToQuit.connect(lambda: log.info("event loop finished, exiting"))
 
     socket = QLocalSocket()
