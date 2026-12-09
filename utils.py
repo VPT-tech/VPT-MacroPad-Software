@@ -127,7 +127,7 @@ def win_key_event(key_name, event_type="tap"):
 def win_hotkey_down(combo):
     """Затискає всі клавіші комбінації без відпускання"""
     try:
-        keys = split_hotkey_tokens(combo)
+        keys = order_hotkey_tokens(split_hotkey_tokens(combo))
         for k in keys:
             win_key_event(k, "press")
             time.sleep(0.005)
@@ -137,17 +137,28 @@ def win_hotkey_down(combo):
 def win_hotkey_up(combo):
     """Відпускає всі клавіші комбінації у зворотному порядку"""
     try:
-        keys = split_hotkey_tokens(combo)
+        keys = order_hotkey_tokens(split_hotkey_tokens(combo))
         for k in reversed(keys):
             win_key_event(k, "release")
             time.sleep(0.005)
     except Exception:
         pass
 
+_MODIFIER_ORDER = {"ctrl": 0, "left ctrl": 0, "right ctrl": 0, "shift": 1, "left shift": 1, "right shift": 1,
+                   "alt": 2, "left alt": 2, "right alt": 2, "win": 3, "windows": 3, "left windows": 3,
+                   "right windows": 3}
+
+
+def order_hotkey_tokens(keys):
+    """Модифікатори — першими (Ctrl, Shift, Alt, Win), решта — у тому ж порядку.
+    «s+ctrl» інакше натискало S раніше за Ctrl і друкувало літеру замість комбінації."""
+    return sorted(keys, key=lambda k: _MODIFIER_ORDER.get(k, 9))
+
+
 def win_hotkey(combo):
     """Повний цикл натискання та відпускання гарячих клавіш"""
     try:
-        keys = split_hotkey_tokens(combo)
+        keys = order_hotkey_tokens(split_hotkey_tokens(combo))
         for k in keys:
             if not k.startswith("mouse_"):
                 win_key_event(k, "press")

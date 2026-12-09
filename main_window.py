@@ -1,4 +1,5 @@
 import os
+import re
 import json
 import time
 import copy
@@ -790,12 +791,16 @@ class MacroPadPro(QMainWindow):
                 pass
 
         backup_file = CONFIG_FILE + ".bak"
+        if not isinstance(config_data, dict):
+            config_data = None      # зіпсований файл (напр. список замість об'єкта) — як відсутній
         if not config_data and os.path.exists(backup_file):
             try:
                 with open(backup_file, "r", encoding="utf-8") as f:
                     config_data = json.load(f)
             except Exception:
                 pass
+            if not isinstance(config_data, dict):
+                config_data = None
 
         if not config_data:
             default_profiles = [copy.deepcopy(p) for p in BUILTIN_PRESETS.values()]
@@ -1235,7 +1240,15 @@ class MacroPadPro(QMainWindow):
             return
         profiles = self.config.get("PROFILES", [])
         if 0 <= idx < len(profiles):
-            profiles[idx] = copy.deepcopy(BUILTIN_PRESETS[preset_name])
+            old = profiles[idx]
+            new = copy.deepcopy(BUILTIN_PRESETS[preset_name])
+            # Пресет замінює призначення, але не прив'язку до програми (.exe) і не власну назву
+            # профілю — раніше «Photoshop» з прив'язкою мовчки ставав «Медіа» без неї.
+            old_name = (old.get("name") or "").strip()
+            if old_name and not re.fullmatch(r"Профіль \d+", old_name):
+                new["name"] = old_name
+            new["app_bind"] = old.get("app_bind", "")
+            profiles[idx] = new
             self.save_config()
             self.refresh_profiles_ui()
             self.switch_profile(idx)
@@ -1281,7 +1294,9 @@ class MacroPadPro(QMainWindow):
         if val.startswith("ENC:APP:"): return f"Гучність: {val.split(':')[-1].replace('.exe', '').capitalize()}"
         if val.startswith("APP_MUTE:"): return f"Мут: {val.split(':')[-1].replace('.exe', '').capitalize()}"
         if val.startswith("HOTKEY:"): return val.split(":", 1)[1].upper()
-        if val.startswith("TEXT:"): return f"Текст: {val.split(':', 1)[1][:10]}..."
+        if val.startswith("TEXT:"):
+            txt = val.split(":", 1)[1]
+            return f"Текст: {txt[:10]}…" if len(txt) > 10 else f"Текст: {txt}"     # «…» лише якщо обрізано
         if val.startswith("MACRO:"): return f"Макрос: {val.split(':', 1)[1]}"
         if val.startswith("MULTI:"): return f"Мульти: {val.split(':', 1)[1]}"
         if val.startswith("URL:"): return val.split(":", 1)[1]
@@ -1948,14 +1963,14 @@ class MacroPadPro(QMainWindow):
 
         btn_vol = DraggableActionButton("Зміна гучності", "", self)
         btn_vol.setFixedHeight(45)
-        btn_vol.clicked.connect(lambda checked, btn=btn_vol: self.stage_action(f"Гучність: {self.combo_apps.currentText()}", f"ENC:APP:{self.combo_apps.currentData()}", btn))
+        btn_vol.clicked.connect(lambda checked, btn=btn_vol: self._stage_app_audio("ENC:APP", "Гучність", btn))
         self.combo_apps.currentIndexChanged.connect(lambda idx, b=btn_vol: setattr(b, 'val', f"ENC:APP:{self.combo_apps.currentData()}"))
         m.addWidget(btn_vol)
         self.all_action_btns.append(btn_vol)
 
         btn_mute = DraggableActionButton("Вимкнути звук", "", self)
         btn_mute.setFixedHeight(45)
-        btn_mute.clicked.connect(lambda checked, btn=btn_mute: self.stage_action(f"Мут: {self.combo_apps.currentText()}", f"APP_MUTE:{self.combo_apps.currentData()}", btn))
+        btn_mute.clicked.connect(lambda checked, btn=btn_mute: self._stage_app_audio("APP_MUTE", "Мут", btn))
         self.combo_apps.currentIndexChanged.connect(lambda idx, b=btn_mute: setattr(b, 'val', f"APP_MUTE:{self.combo_apps.currentData()}"))
         m.addWidget(btn_mute)
         self.all_action_btns.append(btn_mute)
@@ -2107,8 +2122,10 @@ class MacroPadPro(QMainWindow):
         self.vkb.update_keys(self.active_vkb_keys)
 
         if self.active_vkb_keys:
-            display_str = " + ".join([k.replace("left ", "").replace("right ", "").replace("num ", "Num ").upper() for k in self.active_vkb_keys])
-            hotkey_str = "+".join([k.replace("left ", "").replace("right ", "") for k in self.active_vkb_keys])
+            from utils import order_hotkey_tokens
+            keys = order_hotkey_tokens(self.active_vkb_keys)     # Ctrl/Shift/Alt/Win — першими
+            display_str = " + ".join([k.replace("left ", "").replace("right ", "").replace("num ", "Num ").upper() for k in keys])
+            hotkey_str = "+".join([k.replace("left ", "").replace("right ", "") for k in keys])
             self.lbl_vkb_combo.setText(f"Ваша комбінація: [ {display_str} ]")
             self.stage_action(f"Комбінація: {display_str}", f"HOTKEY:{hotkey_str}")
         else:
@@ -2122,6 +2139,17 @@ class MacroPadPro(QMainWindow):
             self.staged_val = None
             self.staged_name = None
             self.update_assign_ui()
+
+    def _stage_app_audio(self, prefix, title, btn):
+        """Дія мікшера для вибраної програми. Поки список сканується (або порожній), програми
+        немає — раніше призначалась дія для «None», яка нічого не робила."""
+        exe = self.combo_apps.currentData()
+        if not exe:
+            self.tooltip.show_for(btn, f"<span style='color:{BTN_DANGER}'>✕</span>&nbsp;Спершу виберіть програму "
+                                       "у списку вище", "right")
+            QTimer.singleShot(2200, self.tooltip.hide_tip)
+            return
+        self.stage_action(f"{title}: {self.combo_apps.currentText()}", f"{prefix}:{exe}", btn)
 
     def scan_audio_apps(self):
         # Повторний клік під час сканування перезаписував self.scanner, і працюючий QThread

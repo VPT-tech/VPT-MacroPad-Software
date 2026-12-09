@@ -1045,6 +1045,9 @@ class DraggableActionButton(QPushButton):
         if (event.buttons() & Qt.MouseButton.LeftButton) and self.drag_start_pos:
             dist = (event.position().toPoint() - self.drag_start_pos).manhattanLength()
             from PySide6.QtWidgets import QApplication
+            # Дія без цілі (мікшер, поки програму не вибрано) — не перетягується
+            if not self.is_dragging and (not self.val or self.val.endswith(":None")):
+                return super().mouseMoveEvent(event)
             if not self.is_dragging and dist >= QApplication.startDragDistance():
                 self.is_dragging = True
                 
@@ -2895,7 +2898,15 @@ class AppBindDialog(QDialog):
             self.inp_exe.setText(exe)
 
     def get_exe_name(self):
-        return self.inp_exe.text().strip().lower()
+        """Ім'я процесу так, як його бачить автоперемикання: «photoshop» -> «photoshop.exe»,
+        повний шлях -> лише ім'я файла (раніше такі прив'язки ніколи не спрацьовували)."""
+        text = self.inp_exe.text().strip().strip('"').lower()
+        if not text:
+            return ""
+        text = text.replace("/", "\\").rsplit("\\", 1)[-1]
+        if not text.endswith(".exe"):
+            text += ".exe"
+        return text
 
     def get_running_apps(self):
         import ctypes.wintypes as wt

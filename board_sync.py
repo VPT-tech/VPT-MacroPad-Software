@@ -266,6 +266,8 @@ def compile_macro(raw):
         if not isinstance(e, dict):
             continue
         etype = e.get("type")
+        if etype == "empty" or (etype in ("tap", "press", "release", "hotkey") and not str(e.get("val", "")).strip()):
+            continue    # ненастроєний крок (+ без вибору клавіші) — пропускаємо, як і програма
         if etype == "delay":
             try:
                 val = float(e.get("val", 100))
