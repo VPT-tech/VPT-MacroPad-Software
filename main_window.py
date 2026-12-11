@@ -15,7 +15,7 @@ import pyautogui, keyboard
 from PySide6.QtWidgets import (QMainWindow, QWidget, QVBoxLayout, QHBoxLayout,
                              QPushButton, QLabel, QStackedWidget, QScrollArea,
                              QFrame, QLineEdit, QFileDialog, QFileIconProvider,
-                             QSystemTrayIcon, QMenu, QStyle, QMessageBox, QComboBox, QApplication)
+                             QSystemTrayIcon, QMenu, QStyle, QMessageBox, QComboBox, QApplication, QSizePolicy)
 from PySide6.QtCore import Qt, Signal, QTimer, QFileInfo, QVariantAnimation, QEasingCurve, QEvent, QSize, QPoint
 from PySide6.QtGui import QFont, QCursor, QIcon, QAction
 
@@ -407,7 +407,7 @@ class MacroPadPro(QMainWindow):
             tip = f"Прошивка: {fw}  •  протокол v{proto}"
             if proto >= 3:
                 n = min(len(self.config.get("PROFILES", [])), BOARD_MAX_PROFILES)
-                tip += f"\nУ пам'яті макропада: {n} з {BOARD_MAX_PROFILES} профілів, макроси, Smart Dial"
+                tip += f"\nУ пам'яті макропада: {n} з {BOARD_MAX_PROFILES} профілів, макроси, режими крутилок"
             if reset_reason == "WDT":
                 # Апаратний watchdog перезапустив плату після зависання. Прив'язки вже
                 # відновлено повною синхронізацією вище — лише повідомляємо користувача.
@@ -998,8 +998,8 @@ class MacroPadPro(QMainWindow):
             parts = bid.split("_")
             num = parts[1]
             sub = parts[2] if len(parts) > 2 else ""
-            return {"SW": f"Енкодер {num} · натискання", "L": f"Енкодер {num} · поворот ліворуч",
-                    "R": f"Енкодер {num} · поворот праворуч"}.get(sub, f"Енкодер {num} · крутилка")
+            return {"SW": f"Крутилка {num} · натискання", "L": f"Крутилка {num} · поворот ліворуч",
+                    "R": f"Крутилка {num} · поворот праворуч"}.get(sub, f"Крутилка {num} · обертання")
         return bid
 
     def get_btn_tooltip(self, bid):
@@ -1027,7 +1027,7 @@ class MacroPadPro(QMainWindow):
             idx = self.enc_mode_indices.get(base_enc, 0) % len(modes)
             names = [f"<b style='color:{ACCENT}'>{html.escape(self.get_fname(m))}</b>" if i == idx
                      else html.escape(self.get_fname(m)) for i, m in enumerate(modes)]
-            return hint_html(self.part_title(base_enc), ["Smart Dial: " + " → ".join(names)],
+            return hint_html(self.part_title(base_enc), ["Режими: " + " → ".join(names)],
                              "Режим перемикається дією «Зміна режиму крутилки» на натисканні")
         val = self.get_action(base_enc)
         line = (f"<b>{html.escape(self.get_fname(val))}</b>" if val != "NONE"
@@ -1067,13 +1067,24 @@ class MacroPadPro(QMainWindow):
         self.btn_add_profile.setObjectName("addProfileBtn")
         self.btn_add_profile.setFixedSize(40, 40)
         self.btn_add_profile.setCursor(QCursor(Qt.CursorShape.PointingHandCursor))
-        self.btn_add_profile.clicked.connect(self.add_profile)
+        self.btn_add_profile.setToolTip("Новий профіль або імпорт з файлу")
+        self.btn_add_profile.clicked.connect(self.show_add_profile_menu)
         self.profiles_layout.addWidget(self.btn_add_profile, alignment=Qt.AlignmentFlag.AlignRight)
 
         self.profiles_layout.addStretch()
-        if hasattr(self, 'refresh_profile_combos'):
-            self.refresh_profile_combos()
         self.update_dynamic_layout()
+
+    def show_add_profile_menu(self):
+        menu = QMenu(self)
+        a_new = menu.addAction(icons.icon("plus", ICON_ACCENT), "Новий профіль")
+        a_imp = menu.addAction(icons.icon("import", ICON_COLOR), "Імпорт профілю з файлу (.json)…")
+        btn = self.btn_add_profile
+        pos = btn.mapToGlobal(QPoint(btn.width(), btn.height() + 4))
+        chosen = menu.exec(QPoint(pos.x() - menu.sizeHint().width(), pos.y()))
+        if chosen == a_new:
+            self.add_profile()
+        elif chosen == a_imp:
+            self.import_profile()
 
     def add_profile(self):
         profiles = self.config.get("PROFILES", [])
@@ -1148,8 +1159,6 @@ class MacroPadPro(QMainWindow):
     def rename_profile(self, idx, new_name):
         self.config["PROFILES"][idx]["name"] = new_name
         self.save_config()
-        if hasattr(self, 'refresh_profile_combos'):
-            self.refresh_profile_combos()
 
     def clear_profile(self, idx):
         profiles = self.config.get("PROFILES", [])
@@ -1288,7 +1297,7 @@ class MacroPadPro(QMainWindow):
                 return val
             profs = self.config.get("PROFILES", [])
             pname = profs[idx].get("name", f"#{idx+1}") if 0 <= idx < len(profs) else f"#{idx+1}"
-            return f"Перейти: {pname}" if val.startswith("SYS:PROFILE_GOTO:") else f"Утримувати: {pname}"
+            return f"Перейти: {pname}" if val.startswith("SYS:PROFILE_GOTO:") else f"Тимчасовий профіль: {pname}"
         if val.startswith("EXT:YT_FWD:"): return f"Ютуб: Вперед ({val.split(':')[-1]}с)"
         if val.startswith("EXT:YT_BACK:"): return f"Ютуб: Назад ({val.split(':')[-1]}с)"
         if val.startswith("ENC:APP:"): return f"Гучність: {val.split(':')[-1].replace('.exe', '').capitalize()}"
@@ -1568,7 +1577,7 @@ class MacroPadPro(QMainWindow):
         left_layout.addSpacing(10)
 
         self.stacked = QStackedWidget()
-        left_layout.addWidget(self.stacked)
+        left_layout.addWidget(self.stacked, stretch=1)     # уся вільна висота — списку дій
         self.build_tabs()
 
         assign_frame = QFrame()
@@ -1586,14 +1595,24 @@ class MacroPadPro(QMainWindow):
             tb.setIconSize(QSize(16, 16))
             tb.setFixedHeight(32)
             tb.setCursor(QCursor(Qt.CursorShape.PointingHandCursor))
-            tb.clicked.connect(lambda checked, k=t_key: self.set_trigger_mode(k))
+            tb.clicked.connect(lambda checked, k=t_key: self.on_trigger_clicked(k))
             trig_lay.addWidget(tb)
             self.trigger_btns[t_key] = tb
-        assign_layout.addWidget(self.trigger_selector_widget)
+        # Для поворотів (бокові зони, центр крутилки) режим натискання не має сенсу — на його
+        # місці коротке пояснення, щоб розмітка не стрибала
+        self.trigger_area = QStackedWidget()
+        self.trigger_area.setFixedHeight(32)
+        self.trigger_area.addWidget(self.trigger_selector_widget)
+        self.lbl_rotation_note = QLabel("Поворот крутилки: дія спрацьовує на кожен крок")
+        self.lbl_rotation_note.setObjectName("groupNote")
+        self.lbl_rotation_note.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        self.trigger_area.addWidget(self.lbl_rotation_note)
+        assign_layout.addWidget(self.trigger_area)
 
         self.lbl_assign_info = QLabel(" ")
         self.lbl_assign_info.setStyleSheet(f"color: {TEXT_MAIN};")
         self.lbl_assign_info.setMinimumHeight(20)
+        self.lbl_assign_info.setSizePolicy(QSizePolicy.Policy.Preferred, QSizePolicy.Policy.Fixed)
         self.btn_assign = QPushButton("ПРИЗНАЧИТИ")
         self.btn_assign.setObjectName("assignBtn")
         self.btn_assign.setFixedHeight(50)
@@ -1759,6 +1778,7 @@ class MacroPadPro(QMainWindow):
         lay = QVBoxLayout(w)
         lay.setAlignment(Qt.AlignmentFlag.AlignTop)
         lay.setContentsMargins(0, 0, 10, 0)
+        lay.setSpacing(10)
         scroll.setWidget(w)
         self.stacked.addWidget(scroll)
         return lay
@@ -1771,6 +1791,7 @@ class MacroPadPro(QMainWindow):
     def add_action(self, layout, text, val):
         from widgets import DraggableActionButton
         b = DraggableActionButton(text, val, self)
+        b.setFixedHeight(36)
         b.clicked.connect(lambda checked, t=text, v=val, btn=b: self.stage_action(t, v, btn))
         layout.addWidget(b)
         self.all_action_btns.append(b)
@@ -1783,7 +1804,7 @@ class MacroPadPro(QMainWindow):
         row.setSpacing(6)
         for text, val in items:
             b = DraggableActionButton(text, val, self)
-            b.setFixedHeight(40)
+            b.setFixedHeight(36)
             b.clicked.connect(lambda checked, v=val, btn=b: self.stage_action(self.get_fname(v), v, btn))
             row.addWidget(b, stretch=1)
             self.all_action_btns.append(b)
@@ -1811,187 +1832,214 @@ class MacroPadPro(QMainWindow):
         row.addWidget(del_b)
         layout.addLayout(row)
 
-    def refresh_profile_combos(self):
-        if not hasattr(self, 'combo_target_prof'):
-            return
-        self.combo_target_prof.blockSignals(True)
-        self.combo_target_prof.clear()
-        for i, p in enumerate(self.config.get("PROFILES", [])):
-            self.combo_target_prof.addItem(f"{i+1}. {p.get('name', 'Профіль')}", i)
-        self.combo_target_prof.blockSignals(False)
-        self._update_prof_action_btns()
+    # ------------------------------------------------------------------ групи дій
+    def new_group(self, layout, title, collapsible=False, key=None, header_extra=None):
+        """Блок групи дій (ледь помітна рамка) — повертає розмітку для дій усередині.
+        Згортані групи пам'ятають свій стан (config["expanded_groups"])."""
+        from widgets import ActionGroup
+        expanded = True
+        if collapsible:
+            expanded = key in self.config.get("expanded_groups", [])
+        g = ActionGroup(title, collapsible=collapsible, expanded=expanded, header_extra=header_extra)
+        if collapsible and key:
+            def remember(state, k=key):
+                groups = [x for x in self.config.get("expanded_groups", []) if x != k]
+                if state:
+                    groups.append(k)
+                self.config["expanded_groups"] = groups
+                self.save_config()
+            g.toggled.connect(remember)
+        layout.addWidget(g)
+        self.action_groups[key or title] = g
+        return g.body_layout
 
-    def _update_prof_action_btns(self):
-        if not hasattr(self, 'btn_prof_goto') or not hasattr(self, 'combo_target_prof'):
-            return
-        idx = self.combo_target_prof.currentData()
+    def add_note(self, layout, text):
+        lbl = QLabel(text)
+        lbl.setObjectName("groupNote")
+        lbl.setWordWrap(True)
+        layout.addWidget(lbl)
+        return lbl
+
+    # ------------------------------------------------------------------ профіль для «Перейти / Тимчасовий»
+    def ask_profile(self, pos, title=""):
+        """Меню зі списком профілів біля pos; повертає індекс або None."""
+        menu = QMenu(self)
+        if title:
+            head = menu.addAction(title)
+            head.setEnabled(False)
+            menu.addSeparator()
+        acts = {}
+        for i, prof in enumerate(self.config.get("PROFILES", [])):
+            a = menu.addAction(icons.icon("profile-goto", ICON_MUTED), f"{i + 1}. {prof.get('name', 'Профіль')}")
+            acts[a] = i
+        chosen = menu.exec(pos)
+        return acts.get(chosen)
+
+    def add_profile_pick_action(self, text, prefix):
+        """Дія «Перейти на профіль…» / «Тимчасовий профіль…»: профіль вибирається з меню
+        (раніше — окремим списком посеред дій)."""
+        from widgets import DraggableActionButton
+        b = DraggableActionButton(text, f"{prefix}:?", self)
+        b.setFixedHeight(36)
+        b.clicked.connect(lambda checked=False, btn=b, pf=prefix: self.pick_profile_for(btn, pf))
+        self.all_action_btns.append(b)
+        return b
+
+    def pick_profile_for(self, btn, prefix):
+        title = "На який профіль перейти?" if prefix.endswith("GOTO") else "Який профіль — поки тримаю кнопку?"
+        idx = self.ask_profile(btn.mapToGlobal(QPoint(0, btn.height())), title)
         if idx is None:
-            idx = 0
-        self.btn_prof_goto.val = f"SYS:PROFILE_GOTO:{idx}"
-        self.btn_prof_hold.val = f"SYS:PROFILE_HOLD:{idx}"
+            return
+        val = f"{prefix}:{idx}"
+        self.stage_action(self.get_fname(val), val, btn)
+
+    def resolve_action_value(self, val):
+        """Перетягнута дія «…:?» — питаємо профіль у місці відпускання; None — скасовано."""
+        if val and val.endswith(":?"):
+            prefix = val[:-2]
+            title = "На який профіль перейти?" if prefix.endswith("GOTO") else "Який профіль — поки тримаю кнопку?"
+            idx = self.ask_profile(QCursor.pos(), title)
+            return f"{prefix}:{idx}" if idx is not None else None
+        return val
+
+    # ------------------------------------------------------------------ YouTube: крок перемотки
+    def set_yt_seek_step(self, sec):
+        self.yt_seek_step = sec
+        for n, b in self.yt_step_btns.items():
+            b.setChecked(n == sec)
+        self.btn_yt_back.setText(f"Назад {sec} с")
+        self.btn_yt_fwd.setText(f"Вперед {sec} с")
+        self.btn_yt_back.val = f"EXT:YT_BACK:{sec}"
+        self.btn_yt_fwd.val = f"EXT:YT_FWD:{sec}"
 
     def build_tabs(self):
         from widgets import DraggableActionButton
+        self.action_groups = {}
+
+        # ============================== Система
         s = self.create_scroll_tab()
+        g = self.new_group(s, "Профілі")
+        self.add_action_row(g, [("Наступний профіль", "SYS:PROFILE_NEXT"), ("Попередній профіль", "SYS:PROFILE_PREV")])
+        row = QHBoxLayout()
+        row.setSpacing(6)
+        self.btn_prof_goto = self.add_profile_pick_action("Перейти на профіль…", "SYS:PROFILE_GOTO")
+        self.btn_prof_hold = self.add_profile_pick_action("Тимчасовий профіль…", "SYS:PROFILE_HOLD")
+        row.addWidget(self.btn_prof_goto, stretch=1)
+        row.addWidget(self.btn_prof_hold, stretch=1)
+        g.addLayout(row)
 
-        self.add_title(s, "Управління профілями макропада")
-        self.add_action(s, "Наступний профіль", "SYS:PROFILE_NEXT")
-        self.add_action(s, "Попередній профіль", "SYS:PROFILE_PREV")
+        g = self.new_group(s, "Крутилка")
+        self.add_action_row(g, [("Яскравість монітора", "ENC:BRIGHTNESS"), ("Прокрутка", "ENC:SCROLL")])
+        self.add_action_row(g, [("Масштаб", "ENC:ZOOM"), ("Скасувати / повторити", "ENC:UNDO_REDO")])
+        self.add_action_row(g, [("Зміна режиму крутилки", "ENC:MODE_TOGGLE")])
 
-        prof_sel_lay = QHBoxLayout()
-        self.combo_target_prof = AnimatedComboBox()
-        self.combo_target_prof.setFixedHeight(40)
-        prof_sel_lay.addWidget(self.combo_target_prof, stretch=1)
-        s.addLayout(prof_sel_lay)
+        g = self.new_group(s, "Windows")
+        self.add_action_row(g, [("Диспетчер завдань", "SYS:TASK"), ("Згорнути всі вікна", "SYS:DESKTOP")])
+        self.add_action_row(g, [("Знімок екрана", "SYS:SNIP"), ("Заблокувати ПК", "SYS:LOCK")])
+        self.add_action_row(g, [("Режим сну", "SYS:SLEEP")])
 
-        self.btn_prof_goto = DraggableActionButton("Перейти на вибраний профіль", "SYS:PROFILE_GOTO:0", self)
-        self.btn_prof_goto.clicked.connect(lambda checked, b=self.btn_prof_goto: self.stage_action(self.get_fname(b.val), b.val, b))
-        s.addWidget(self.btn_prof_goto)
-        self.all_action_btns.append(self.btn_prof_goto)
-
-        self.btn_prof_hold = DraggableActionButton("Утримувати профіль (Shift / Fn-шар)", "SYS:PROFILE_HOLD:0", self)
-        self.btn_prof_hold.clicked.connect(lambda checked, b=self.btn_prof_hold: self.stage_action(self.get_fname(b.val), b.val, b))
-        s.addWidget(self.btn_prof_hold)
-        self.all_action_btns.append(self.btn_prof_hold)
-
-        self.combo_target_prof.currentIndexChanged.connect(lambda _: self._update_prof_action_btns())
-        self.refresh_profile_combos()
-
-        self.add_title(s, "Розумні дії для Енкодерів (Smart Dial)")
-        self.add_action(s, "Зміна режиму крутилки (по кліку SW)", "ENC:MODE_TOGGLE")
-        self.add_action(s, "Яскравість монітора", "ENC:BRIGHTNESS")
-        self.add_action(s, "Прокрутка сторінки (Scroll)", "ENC:SCROLL")
-        self.add_action(s, "Масштаб (Ctrl+ / Ctrl-)", "ENC:ZOOM")
-        self.add_action(s, "Перемотка таймлайну (⬅ / ➡)", "ENC:TIMELINE")
-        self.add_action(s, "Розмір пензля ([ / ])", "ENC:BRUSH")
-        self.add_action(s, "Історія дій (Undo / Redo)", "ENC:UNDO_REDO")
-
-        self.add_title(s, "Системні функції (Windows)")
-        self.add_action(s, "Диспетчер завдань", "SYS:TASK")
-        self.add_action(s, "Згорнути всі вікна", "SYS:DESKTOP")
-        self.add_action(s, "Скріншот (Ножиці)", "SYS:SNIP")
-        self.add_action(s, "Блокування ПК (Win+L)", "SYS:LOCK")
-        self.add_action(s, "Режим сну", "SYS:SLEEP")
-
+        # ============================== Медіа
         m = self.create_scroll_tab()
-        self.add_title(m, "Глобальне управління")
-        self.add_action(m, "Play / Pause", "MED:PLAY")
-        self.add_action(m, "Наступне медіа", "MED:NEXT")
-        self.add_action(m, "Попереднє медіа", "MED:PREV")
-        self.add_action(m, "Загальна гучність системи", "ENC:VOL")
-        self.add_action(m, "Збільшити гучність системи", "MED:VOL_UP")
-        self.add_action(m, "Зменшити гучність системи", "MED:VOL_DOWN")
-        self.add_action(m, "Вимкнути звук системи (Mute)", "MED:MUTE")
-
-        yt_title_lay = QHBoxLayout()
-        yt_title_lay.setContentsMargins(0, 15, 0, 5)
-        yt_lbl = QLabel("YouTube (Через розширення)")
-        yt_lbl.setStyleSheet(f"color: {ACCENT}; font-weight: bold;")
-        yt_title_lay.addWidget(yt_lbl)
+        g = self.new_group(m, "Звук і плеєр")
+        self.add_action_row(g, [("Попередній трек", "MED:PREV"), ("Наступний трек", "MED:NEXT")])
+        self.add_action_row(g, [("Пауза / відтворення", "MED:PLAY"), ("Вимкнути звук", "MED:MUTE")])
+        self.add_action_row(g, [("Гучність −", "MED:VOL_DOWN"), ("Гучність +", "MED:VOL_UP")])
+        self.add_action_row(g, [("Гучність системи", "ENC:VOL"), ("Вимкнути мікрофон", "MED:MIC_MUTE")])
 
         self.btn_yt_info = InfoButton()
+        self.btn_yt_info.setToolTip("Чи підключене розширення для браузера і де його взяти")
         self.btn_yt_info.clicked.connect(self.show_yt_info)
-        yt_title_lay.addWidget(self.btn_yt_info)
-        yt_title_lay.addStretch()
-        m.addLayout(yt_title_lay)
+        g = self.new_group(m, "YouTube", collapsible=True, key="youtube", header_extra=self.btn_yt_info)
+        self.add_action_row(g, [("Пауза / відтворення", "EXT:YT_PLAYPAUSE"), ("На початок", "EXT:YT_RESTART")])
+        seek = QHBoxLayout()
+        seek.setSpacing(6)
+        self.btn_yt_back = DraggableActionButton("Назад 10 с", "EXT:YT_BACK:10", self)
+        self.btn_yt_fwd = DraggableActionButton("Вперед 10 с", "EXT:YT_FWD:10", self)
+        for b in (self.btn_yt_back, self.btn_yt_fwd):
+            b.setFixedHeight(36)
+            b.clicked.connect(lambda checked=False, btn=b: self.stage_action(self.get_fname(btn.val), btn.val, btn))
+            seek.addWidget(b, stretch=1)
+            self.all_action_btns.append(b)
+        g.addLayout(seek)
+        step_row = QHBoxLayout()
+        step_row.setSpacing(4)
+        lbl_step = QLabel("Крок перемотки:")
+        lbl_step.setObjectName("groupNote")
+        step_row.addWidget(lbl_step)
+        self.yt_step_btns = {}
+        for sec in (1, 3, 5, 10):
+            sb = QPushButton(f"{sec} с")
+            sb.setObjectName("stepBtn")
+            sb.setCheckable(True)
+            sb.setFixedSize(46, 26)
+            sb.setCursor(QCursor(Qt.CursorShape.PointingHandCursor))
+            sb.setToolTip("На скільки секунд перемотують кнопки «Назад» і «Вперед» вище")
+            sb.clicked.connect(lambda checked=False, n=sec: self.set_yt_seek_step(n))
+            step_row.addWidget(sb)
+            self.yt_step_btns[sec] = sb
+        step_row.addStretch()
+        g.addLayout(step_row)
+        self.set_yt_seek_step(10)
+        self.add_action_row(g, [("Попереднє відео", "EXT:YT_PREV"), ("Наступне відео", "EXT:YT_NEXT")])
+        self.add_action_row(g, [("Гучність −", "EXT:YT_VOL_DOWN"), ("Гучність +", "EXT:YT_VOL_UP")])
+        self.add_action_row(g, [("Швидкість −", "EXT:YT_SPEED_DOWN"), ("Швидкість +", "EXT:YT_SPEED_UP")])
+        self.add_action_row(g, [("Звук вкл / викл", "EXT:YT_MUTE"), ("Швидкість 1×", "EXT:YT_SPEED_RESET")])
+        self.add_action_row(g, [("Субтитри", "EXT:YT_CAPTIONS"), ("Кінотеатр", "EXT:YT_THEATER")])
+        self.add_action_row(g, [("Лайк", "EXT:YT_LIKE")])
+        self.add_action_row(g, [("Перемотка", "ENC:YT_SEEK"), ("Гучність", "ENC:YT_VOL"), ("Швидкість", "ENC:YT_SPEED")])
 
-        self.add_action(m, "Play / Pause (YouTube)", "EXT:YT_PLAYPAUSE")
-
-        yt_lay = QHBoxLayout()
-        self.combo_yt = AnimatedComboBox()
-        self.combo_yt.setFixedWidth(70)
-        self.combo_yt.setFixedHeight(40)
-        self.combo_yt.addItems(["1с", "3с", "5с", "10с"])
-        self.combo_yt.setCurrentText("10с")
-        yt_lay.addWidget(self.combo_yt)
-
-        btn_back = DraggableActionButton("Назад", f"EXT:YT_BACK:{self.combo_yt.currentText().replace('с', '')}", self)
-        btn_back.setFixedHeight(40)
-        btn_back.clicked.connect(lambda checked, btn=btn_back: self.stage_action(f"Ютуб: Назад ({self.combo_yt.currentText()})", f"EXT:YT_BACK:{self.combo_yt.currentText().replace('с', '')}", btn))
-        self.combo_yt.currentTextChanged.connect(lambda txt, b=btn_back: setattr(b, 'val', f"EXT:YT_BACK:{txt.replace('с', '')}"))
-        yt_lay.addWidget(btn_back)
-        self.all_action_btns.append(btn_back)
-
-        btn_fwd = DraggableActionButton("Вперед", f"EXT:YT_FWD:{self.combo_yt.currentText().replace('с', '')}", self)
-        btn_fwd.setFixedHeight(40)
-        btn_fwd.clicked.connect(lambda checked, btn=btn_fwd: self.stage_action(f"Ютуб: Вперед ({self.combo_yt.currentText()})", f"EXT:YT_FWD:{self.combo_yt.currentText().replace('с', '')}", btn))
-        self.combo_yt.currentTextChanged.connect(lambda txt, b=btn_fwd: setattr(b, 'val', f"EXT:YT_FWD:{txt.replace('с', '')}"))
-        yt_lay.addWidget(btn_fwd)
-        self.all_action_btns.append(btn_fwd)
-
-        m.addLayout(yt_lay)
-
-        self.add_action_row(m, [("Попереднє відео", "EXT:YT_PREV"), ("Наступне відео", "EXT:YT_NEXT")])
-        self.add_action_row(m, [("Гучність −", "EXT:YT_VOL_DOWN"), ("Гучність +", "EXT:YT_VOL_UP")])
-        self.add_action_row(m, [("Швидкість −", "EXT:YT_SPEED_DOWN"), ("Швидкість +", "EXT:YT_SPEED_UP")])
-        self.add_action_row(m, [("Звук вкл / викл", "EXT:YT_MUTE"), ("Швидкість 1×", "EXT:YT_SPEED_RESET")])
-        self.add_action_row(m, [("Субтитри", "EXT:YT_CAPTIONS"), ("Кінотеатр", "EXT:YT_THEATER")])
-        self.add_action_row(m, [("Лайк", "EXT:YT_LIKE"), ("На початок", "EXT:YT_RESTART")])
-
-        lbl_yt_enc = QLabel("Для крутилки (центр енкодера):")
-        lbl_yt_enc.setStyleSheet(f"color: {TEXT_SUB}; margin-top: 8px;")
-        m.addWidget(lbl_yt_enc)
-        self.add_action_row(m, [("Перемотка", "ENC:YT_SEEK"), ("Гучність", "ENC:YT_VOL"), ("Швидкість", "ENC:YT_SPEED")])
-
-        self.add_title(m, "Мікрофон")
-        self.add_action(m, "Вимкнути мікрофон глобально", "MED:MIC_MUTE")
-
-        self.add_title(m, "Управління звуком окремих програм")
-        lbl1 = QLabel("1. Виберіть програму зі списку:")
-        lbl1.setStyleSheet(f"color: {TEXT_SUB}; margin-bottom: 5px;")
-        m.addWidget(lbl1)
-
+        g = self.new_group(m, "Гучність окремих програм")
+        self.add_note(g, "1. Виберіть програму (вона має зараз відтворювати звук):")
         mix_h = QHBoxLayout()
         self.combo_apps = AnimatedComboBox()
-        self.combo_apps.setFixedHeight(45)
+        self.combo_apps.setFixedHeight(40)
         self.combo_apps.addItem("Сканування…")
         mix_h.addWidget(self.combo_apps, stretch=1)
-
         btn_scan = QPushButton("")
         btn_scan.setIcon(icons.icon("refresh", ICON_COLOR))
         btn_scan.setIconSize(QSize(18, 18))
-        btn_scan.setToolTip("Пересканувати програми зі звуком")
-        btn_scan.setFixedSize(45, 45)
+        btn_scan.setToolTip("Оновити список програм, що зараз відтворюють звук")
+        btn_scan.setFixedSize(40, 40)
         btn_scan.setCursor(QCursor(Qt.CursorShape.PointingHandCursor))
         btn_scan.clicked.connect(self.scan_audio_apps)
         mix_h.addWidget(btn_scan)
-        m.addLayout(mix_h)
-
-        lbl2 = QLabel("2. Призначте дію для вибраної програми:")
-        lbl2.setStyleSheet(f"color: {TEXT_SUB}; margin-top: 10px;")
-        m.addWidget(lbl2)
-
+        g.addLayout(mix_h)
+        self.add_note(g, "2. Призначте дію для неї:")
+        mix_row = QHBoxLayout()
+        mix_row.setSpacing(6)
         btn_vol = DraggableActionButton("Зміна гучності", "", self)
-        btn_vol.setFixedHeight(45)
+        btn_vol.setFixedHeight(36)
         btn_vol.clicked.connect(lambda checked, btn=btn_vol: self._stage_app_audio("ENC:APP", "Гучність", btn))
         self.combo_apps.currentIndexChanged.connect(lambda idx, b=btn_vol: setattr(b, 'val', f"ENC:APP:{self.combo_apps.currentData()}"))
-        m.addWidget(btn_vol)
-        self.all_action_btns.append(btn_vol)
-
         btn_mute = DraggableActionButton("Вимкнути звук", "", self)
-        btn_mute.setFixedHeight(45)
+        btn_mute.setFixedHeight(36)
         btn_mute.clicked.connect(lambda checked, btn=btn_mute: self._stage_app_audio("APP_MUTE", "Мут", btn))
         self.combo_apps.currentIndexChanged.connect(lambda idx, b=btn_mute: setattr(b, 'val', f"APP_MUTE:{self.combo_apps.currentData()}"))
-        m.addWidget(btn_mute)
-        self.all_action_btns.append(btn_mute)
+        for b in (btn_vol, btn_mute):
+            mix_row.addWidget(b, stretch=1)
+            self.all_action_btns.append(b)
+        g.addLayout(mix_row)
         self.scan_audio_apps()
 
+        # ============================== Клавіатура
         k = self.create_scroll_tab()
-
         self.btn_vkb = QPushButton("ВІРТУАЛЬНА КЛАВІАТУРА")
         self.btn_vkb.setIcon(icons.icon("keyboard", ICON_COLOR))
         self.btn_vkb.setIconSize(QSize(20, 20))
         self.btn_vkb.setFixedHeight(50)
         self.btn_vkb.setStyleSheet(f"background-color: {BG_HOVER}; border: 1px solid {ACCENT};")
         self.btn_vkb.setCursor(QCursor(Qt.CursorShape.PointingHandCursor))
+        self.btn_vkb.setToolTip("Будь-яка комбінація клавіш: клацніть клавіші по черзі, потім кнопку макета")
         self.btn_vkb.clicked.connect(self.toggle_vkb)
         k.addWidget(self.btn_vkb)
 
-        self.add_title(k, "Гарячі клавіші (Базові)")
-        for t, v in [("Копіювати", "ctrl+c"), ("Вставити", "ctrl+v"), ("Вирізати", "ctrl+x"), ("Скасувати", "ctrl+z"), ("Виділити все", "ctrl+a"), ("Зберегти", "ctrl+s"), ("Закрити вікно", "alt+f4")]:
-            self.add_action(k, f"{t} ({v.upper()})", f"HOTKEY:{v}")
+        g = self.new_group(k, "Гарячі клавіші")
+        self.add_action_row(g, [("Копіювати", "HOTKEY:ctrl+c"), ("Вставити", "HOTKEY:ctrl+v")])
+        self.add_action_row(g, [("Вирізати", "HOTKEY:ctrl+x"), ("Скасувати", "HOTKEY:ctrl+z")])
+        self.add_action_row(g, [("Виділити все", "HOTKEY:ctrl+a"), ("Зберегти", "HOTKEY:ctrl+s")])
+        self.add_action_row(g, [("Закрити вікно", "HOTKEY:alt+f4")])
 
-        self.add_title(k, "Швидке введення тексту")
+        g = self.new_group(k, "Швидке введення тексту")
         h_txt = QHBoxLayout()
         self.inp_quick_text = QLineEdit()
         self.inp_quick_text.setPlaceholderText("Введіть текст або шаблон...")
@@ -2001,94 +2049,84 @@ class MacroPadPro(QMainWindow):
         btn_add_txt.setCursor(QCursor(Qt.CursorShape.PointingHandCursor))
         btn_add_txt.clicked.connect(lambda: self.add_recent("TEXT", self.inp_quick_text.text()))
         h_txt.addWidget(btn_add_txt)
-        k.addLayout(h_txt)
-
+        g.addLayout(h_txt)
         self.texts_widget = QWidget()
         self.texts_layout = QVBoxLayout(self.texts_widget)
         self.texts_layout.setContentsMargins(0, 0, 0, 0)
-        k.addWidget(self.texts_widget)
+        g.addWidget(self.texts_widget)
         self.update_texts_list()
 
+        # ============================== Запуск
         l = self.create_scroll_tab()
-        self.add_title(l, "Програми")
+        g = self.new_group(l, "Програми та сайти")
         btn_pick = QPushButton("Вибрати програму…")
         btn_pick.setIcon(icons.icon("app", ICON_COLOR))
         btn_pick.setIconSize(QSize(18, 18))
-        btn_pick.setFixedHeight(45)
+        btn_pick.setFixedHeight(42)
         btn_pick.setCursor(QCursor(Qt.CursorShape.PointingHandCursor))
         btn_pick.setStyleSheet(f"background-color: {BG_HOVER}; border: 1px solid {ACCENT};")
         btn_pick.setToolTip("Усі програми з меню «Пуск» (зокрема з Microsoft Store) з пошуком. "
                             "Портативну програму чи ярлик — кнопкою «Інший файл…» у вікні вибору.")
         btn_pick.clicked.connect(self.pick_programs)
         self.btn_pick_programs = btn_pick
-        l.addWidget(btn_pick)
-
-        self.add_title(l, "Сайти та посилання")
+        g.addWidget(btn_pick)
         h_url = QHBoxLayout()
         self.inp_url = QLineEdit()
-        self.inp_url.setPlaceholderText("youtube.com, steam://… або mailto:…")
+        self.inp_url.setPlaceholderText("Сайт: youtube.com, steam://… або mailto:…")
         self.inp_url.returnPressed.connect(lambda: self.add_recent("URL", self.inp_url.text()))
         h_url.addWidget(self.inp_url)
         btn_url = QPushButton("Додати")
         btn_url.setCursor(QCursor(Qt.CursorShape.PointingHandCursor))
         btn_url.clicked.connect(lambda: self.add_recent("URL", self.inp_url.text()))
         h_url.addWidget(btn_url)
-        l.addLayout(h_url)
-
+        g.addLayout(h_url)
         self.recents_widget = QWidget()
         self.recents_layout = QVBoxLayout(self.recents_widget)
         self.recents_layout.setContentsMargins(0, 0, 0, 0)
-        l.addWidget(self.recents_widget)
+        g.addWidget(self.recents_widget)
         self.update_recents()
 
-        self.add_title(l, "Мульти-запуск (Групи)")
-
+        g = self.new_group(l, "Мульти-запуск (групи)")
         h_multi = QHBoxLayout()
         self.inp_multi_name = QLineEdit()
         self.inp_multi_name.setPlaceholderText("Назва групи...")
         self.inp_multi_name.returnPressed.connect(self.create_multi_group)
         h_multi.addWidget(self.inp_multi_name, stretch=1)
-
         btn_create_multi = QPushButton("Створити")
         btn_create_multi.setCursor(QCursor(Qt.CursorShape.PointingHandCursor))
         btn_create_multi.clicked.connect(self.create_multi_group)
         h_multi.addWidget(btn_create_multi)
-        l.addLayout(h_multi)
-
+        g.addLayout(h_multi)
         self.multi_widget = QWidget()
         self.multi_layout = QVBoxLayout(self.multi_widget)
         self.multi_layout.setContentsMargins(0, 0, 0, 0)
-        l.addWidget(self.multi_widget)
+        g.addWidget(self.multi_widget)
         self.update_multi_list()
 
+        # ============================== Макроси
         ma = self.create_scroll_tab()
-        self.add_title(ma, "Створення нового макросу")
-
+        g = self.new_group(ma, "Новий макрос")
         self.inp_macro_name = QLineEdit()
         self.inp_macro_name.setPlaceholderText("Назва макросу...")
         self.inp_macro_name.returnPressed.connect(self.create_new_macro)
-        ma.addWidget(self.inp_macro_name)
-
+        g.addWidget(self.inp_macro_name)
         h_mac = QHBoxLayout()
         self.combo_macro_type = AnimatedComboBox()
-        self.combo_macro_type.addItems([
-            "One Shot (Один раз)",
-            "Repeat while held (Поки натиснуто)",
-            "Toggle (Вкл / Викл)"
-        ])
+        self.combo_macro_type.addItems(list(MACRO_MODE_LABELS.values()))
+        self.combo_macro_type.setToolTip("Один раз — на кожне натискання; Повторювати — поки кнопку тримаєте; "
+                                         "Увімк / вимк — перше натискання запускає повтор, друге зупиняє")
         h_mac.addWidget(self.combo_macro_type, stretch=1)
-
         btn_create_mac = QPushButton("Створити")
         btn_create_mac.setCursor(QCursor(Qt.CursorShape.PointingHandCursor))
         btn_create_mac.clicked.connect(self.create_new_macro)
         h_mac.addWidget(btn_create_mac)
-        ma.addLayout(h_mac)
+        g.addLayout(h_mac)
 
-        self.add_title(ma, "Бібліотека макросів")
+        g = self.new_group(ma, "Мої макроси")
         self.macros_widget = QWidget()
         self.macros_layout = QVBoxLayout(self.macros_widget)
         self.macros_layout.setContentsMargins(0, 0, 0, 0)
-        ma.addWidget(self.macros_widget)
+        g.addWidget(self.macros_widget)
         self.update_macros_list()
 
     def set_vkb_visible(self, visible):
@@ -2185,7 +2223,7 @@ class MacroPadPro(QMainWindow):
         texts = self.config.get("RECENTS", {}).get("TEXT", [])
         for txt in reversed(texts):
             short_txt = txt if len(txt) <= 22 else txt[:22] + "..."
-            self.add_deletable_item(self.texts_layout, short_txt, f"TEXT:{txt}", self.delete_recent)
+            self.add_deletable_item(self.texts_layout, short_txt, f"TEXT:{txt}", self.ask_delete_recent)
 
     def launch_label(self, action):
         return app_catalog.display_name(action, self.config.get("LABELS", {}))
@@ -2215,13 +2253,13 @@ class MacroPadPro(QMainWindow):
         rec = self.config["RECENTS"]
         programs = [f"EXE:{p}" for p in rec.get("EXE", [])] + [f"APP:{a}" for a in rec.get("APP", [])]
         if programs or rec.get("URL"):
-            self.add_title(self.recents_layout, "Збережені програми та посилання")
+            self.add_note(self.recents_layout, "Збережені програми та сайти:")
             # програми — за абеткою (легко знайти), сайти — новіші вгорі
             for act in sorted(programs, key=lambda a: self.launch_label(a).lower()):
-                self.add_deletable_item(self.recents_layout, self.launch_label(act), act, self.delete_recent,
+                self.add_deletable_item(self.recents_layout, self.launch_label(act), act, self.ask_delete_recent,
                                         self.launch_icon(act))
             for ru in reversed(rec.get("URL", [])):
-                self.add_deletable_item(self.recents_layout, ru, f"URL:{ru}", self.delete_recent,
+                self.add_deletable_item(self.recents_layout, ru, f"URL:{ru}", self.ask_delete_recent,
                                         icons.icon("globe", ICON_MUTED))
 
     def pick_programs(self):
@@ -2275,6 +2313,47 @@ class MacroPadPro(QMainWindow):
             self.sync_hardware_bindings(save_eeprom=True)
             self.update_assign_ui()
             self.refresh_pad_dots()
+
+    def confirm(self, title, text):
+        """Питання «Так / Ні» (за замовчуванням — «Ні») перед дією, яку не можна скасувати."""
+        answer = QMessageBox.question(self, title, text,
+                                      QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No,
+                                      QMessageBox.StandardButton.No)
+        return answer == QMessageBox.StandardButton.Yes
+
+    def count_assignments(self, val):
+        """На скількох кнопках / зонах (у всіх профілях) призначено дію val."""
+        n = 0
+        for prof in self.config.get("PROFILES", []):
+            for v in prof.get("actions", {}).values():
+                if isinstance(v, dict):
+                    n += sum(1 for sl in ("tap", "dtap", "hold") if v.get(sl) == val)
+                elif v == val:
+                    n += 1
+            for modes in (prof.get("enc_modes") or {}).values():
+                n += modes.count(val)
+        return n
+
+    def ask_delete_recent(self, val):
+        """Кошик біля тексту / програми / сайту: якщо його призначено на кнопки — спершу питаємо,
+        бо разом зі списком він зникне і з кнопок."""
+        n = self.count_assignments(val)
+        if n and not self.confirm("Видалити", f"«{self.get_fname(val)}» призначено на кнопки ({n}).\n\n"
+                                              "Видалити зі збережених і прибрати з цих кнопок?"):
+            return
+        self.delete_recent(val)
+
+    def ask_delete_macro(self, val):
+        n = self.count_assignments(val)
+        extra = f"\n\nВін призначений на кнопки ({n}) — з них його теж буде прибрано." if n else ""
+        if self.confirm("Видалити макрос", f"Видалити макрос «{val.split(':', 1)[1]}»?{extra}"):
+            self.delete_macro(val)
+
+    def ask_delete_multi_group(self, name):
+        n = self.count_assignments(f"MULTI:{name}")
+        extra = f"\n\nВона призначена на кнопки ({n}) — з них її теж буде прибрано." if n else ""
+        if self.confirm("Видалити групу", f"Видалити групу запуску «{name}»?{extra}"):
+            self.delete_multi_group(name)
 
     def delete_recent(self, val):
         if val.startswith("URL:"):
@@ -2373,7 +2452,7 @@ class MacroPadPro(QMainWindow):
             del_b.setFixedSize(40, 40)
             del_b.setCursor(QCursor(Qt.CursorShape.PointingHandCursor))
             del_b.setStyleSheet(f"QPushButton {{ background: transparent; border: 1px solid #333; border-radius: 5px; }} QPushButton:hover {{ background: rgba(255, 51, 102, 0.2); border: 1px solid {BTN_DANGER}; }}")
-            del_b.clicked.connect(lambda checked, n=g_name: self.delete_multi_group(n))
+            del_b.clicked.connect(lambda checked, n=g_name: self.ask_delete_multi_group(n))
             row.addWidget(del_b)
             self.multi_layout.addLayout(row)
 
@@ -2405,10 +2484,7 @@ class MacroPadPro(QMainWindow):
             QTimer.singleShot(1000, lambda: self.inp_macro_name.setStyleSheet(f"background-color: {BG_MAIN}; border: 1px solid #333; color: {TEXT_MAIN}; border-radius: 5px; padding: 8px;"))
             return
 
-        type_str = self.combo_macro_type.currentText()
-        if "One Shot" in type_str: t_id = "One Shot"
-        elif "Repeat" in type_str: t_id = "Repeat while held"
-        else: t_id = "Toggle"
+        t_id = MACRO_MODE_KEYS[max(0, self.combo_macro_type.currentIndex())]
 
         if name not in self.config["MACROS"]:
             self.config["MACROS"][name] = json.dumps({"mode": t_id, "events": []})
@@ -2442,7 +2518,7 @@ class MacroPadPro(QMainWindow):
 
             row = QHBoxLayout()
 
-            b = DraggableActionButton(f"{m_name} [{m_type}]", f"MACRO:{m_name}", self)
+            b = DraggableActionButton(f"{m_name}  ·  {MACRO_MODE_LABELS.get(m_type, m_type)}", f"MACRO:{m_name}", self)
             b.clicked.connect(lambda checked, t=f"Макрос: {m_name}", v=f"MACRO:{m_name}", btn=b: self.stage_action(t, v, btn))
             row.addWidget(b, stretch=1)
             self.all_action_btns.append(b)
@@ -2485,7 +2561,7 @@ class MacroPadPro(QMainWindow):
             del_b.setFixedSize(40, 40)
             del_b.setCursor(QCursor(Qt.CursorShape.PointingHandCursor))
             del_b.setStyleSheet(f"QPushButton {{ background: transparent; border: 1px solid #333; border-radius: 5px; }} QPushButton:hover {{ background: rgba(255, 51, 102, 0.2); border: 1px solid {BTN_DANGER}; }}")
-            del_b.clicked.connect(lambda checked, v=f"MACRO:{m_name}": self.delete_macro(v))
+            del_b.clicked.connect(lambda checked, v=f"MACRO:{m_name}": self.ask_delete_macro(v))
             row.addWidget(del_b)
 
             self.macros_layout.addLayout(row)
@@ -2507,8 +2583,19 @@ class MacroPadPro(QMainWindow):
         idx = list(self.tab_btns.keys()).index(name)
         self.stacked.setCurrentIndex(idx)
 
+    def on_trigger_clicked(self, mode_key):
+        # вибір режиму ще до вибору кнопки — для неї і зберігається
+        self._trigger_pending = self.selected_btn is None
+        self.set_trigger_mode(mode_key)
+
     def select_pad(self, bid):
+        if bid != self.selected_btn:
+            # нова кнопка — знову «Клік», щоб не призначити випадково на утримання з попередньої
+            if not getattr(self, "_trigger_pending", False):
+                self.set_trigger_mode("tap")
+            self._trigger_pending = False
         self.selected_btn = bid
+        self.update_trigger_area()
         for id_key, btn in self.ui_pad_btns.items():
             if isinstance(btn, EncoderCompoundWidget):
                 btn.update()
@@ -2518,8 +2605,16 @@ class MacroPadPro(QMainWindow):
                 btn.style().polish(btn)
         self.update_assign_ui()
 
+    def update_trigger_area(self):
+        """Перемикач «Клік / Подвійний / Утримання» — лише для кнопок і натискання крутилки."""
+        bid = self.selected_btn
+        presses = bid is None or bid.startswith("BTN_") or bid.endswith("_SW")
+        if hasattr(self, "trigger_area"):
+            self.trigger_area.setCurrentIndex(0 if presses else 1)
+
     def deselect_pad(self):
         self.selected_btn = None
+        self.update_trigger_area()
         for bid, btn in self.ui_pad_btns.items():
             if isinstance(btn, EncoderCompoundWidget):
                 btn.update()
@@ -2575,14 +2670,8 @@ class MacroPadPro(QMainWindow):
         if self.selected_btn and self.staged_val:
             bn = self.selected_btn
             is_multi_btn = bn.startswith("BTN_") or bn.endswith("_SW")
-            trig_names = {"tap": "Клік", "dtap": "2x Клік", "hold": "Утримання"}
-            trig_suffix = f" [{trig_names.get(self.current_trigger_type, 'Клік')}]" if is_multi_btn else ""
-
-            if "_L" in bn: bn = bn.replace("ENC_", "Енкодер ").replace("_L", " ⟲ (Вліво)")
-            elif "_R" in bn: bn = bn.replace("ENC_", "Енкодер ").replace("_R", " ⟳ (Вправо)")
-            elif bn.endswith("_SW"): bn = bn.replace("ENC_", "Енкодер ").replace("_SW", " (SW)") + trig_suffix
-            elif bn.startswith("ENC_"): bn = bn.replace("ENC_", "Енкодер ") + " (Крутилка)"
-            elif bn.startswith("BTN_"): bn = bn.replace("BTN_", "Кнопка ") + trig_suffix
+            trig_names = {"tap": "клік", "dtap": "подвійний", "hold": "утримання"}
+            bn = self.part_title(bn) + (f" · {trig_names.get(self.current_trigger_type, 'клік')}" if is_multi_btn else "")
 
             is_btn = self.selected_btn.startswith("BTN_")
             is_center_encoder = (self.selected_btn.startswith("ENC_") and not any(self.selected_btn.endswith(sfx) for sfx in ["_SW", "_L", "_R"]))
@@ -2593,7 +2682,7 @@ class MacroPadPro(QMainWindow):
             pulse_actions = []
 
             if (is_btn or is_sw_encoder) and is_encoder_action:
-                self.lbl_assign_info.setText("Тільки для обертання (Енкодери)")
+                self.lbl_assign_info.setText("Ця дія — для обертання: виберіть центр крутилки")
                 if is_btn:
                     pulse_actions.append((self.selected_btn, BTN_DANGER))
                 for i in range(1, 4):
@@ -2601,7 +2690,7 @@ class MacroPadPro(QMainWindow):
                 self.btn_assign.setText("НЕ СУМІСНО")
 
             elif is_center_encoder and not is_encoder_action:
-                self.lbl_assign_info.setText("Тільки для кнопок (SW / Бокові / Звичайні)")
+                self.lbl_assign_info.setText("Центр крутилки — лише для дій зі значком крутилки")
                 base_enc = self.selected_btn.split("_")[0] + "_" + self.selected_btn.split("_")[1]
                 pulse_actions.append((base_enc, {"center": BTN_DANGER, "outer": ACCENT}))
                 for i in range(1, 10):
@@ -2669,7 +2758,7 @@ class MacroPadPro(QMainWindow):
 
         tray_menu = QMenu()
 
-        show_act = QAction("Відкрити налаштування", self)
+        show_act = QAction("Відкрити VPT | Pad", self)
         show_act.triggered.connect(self.show_window)
         tray_menu.addAction(show_act)
 

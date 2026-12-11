@@ -264,30 +264,23 @@ def main():
     save(crop(grab_window(w, [w.tooltip]), QRect(0, 60, lp.width() + 320, 260)), "hover_action")
     w.tooltip.hide()
 
-    # 8. Вкладки бібліотеки дій
-    stk = widget_rect(w, w.stacked)
-    tab_crop = QRect(0, tabs_rect.top() - 14, lp.width(), stk.bottom() - tabs_rect.top() + 22)
+    # 8. Вкладки бібліотеки дій — уміст вкладки повністю (групи-блоки), без порожнього низу
+    tab_crop = QRect(0, tabs_rect.top() - 14, lp.width(), widget_rect(w, w.stacked).bottom() - tabs_rect.top() + 22)
     for tab, name in (("Система", "tab_system"), ("Медіа", "tab_media"), ("Клавіатура", "tab_keyboard"),
                       ("Запуск", "tab_launch"), ("Макроси", "tab_macros")):
         w.switch_tab(tab)
         pump(120)
-        if name == "tab_macros":     # список макросів короткий — без порожнього низу
-            save(crop(grab_window(w), QRect(tab_crop.x(), tab_crop.y(), tab_crop.width(), 340)), name)
-            continue
-        save(crop(grab_window(w), tab_crop), name)
-    # YouTube і мікшер — нижче на вкладці «Медіа»
+        inner = w.stacked.currentWidget().widget()
+        save(inner.grab(QRect(0, 0, inner.width(), inner.sizeHint().height())), name)
+    # YouTube (розгорнутий) і мікшер — окремими блоками
     w.switch_tab("Медіа")
+    yt = w.action_groups["youtube"]
+    yt.set_expanded(True)
+    pump(200)
+    save(yt.grab(), "tab_media_youtube")
+    save(w.action_groups["Гучність окремих програм"].grab(), "tab_media_mixer")
+    yt.set_expanded(False)
     pump(80)
-    sc = w.stacked.currentWidget()
-    yt_title = next(lbl for lbl in sc.findChildren(main_window.QLabel) if "YouTube" in lbl.text())
-    sc.verticalScrollBar().setValue(yt_title.mapTo(sc.widget(), QPoint(0, 0)).y() - 10)
-    pump(120)
-    save(crop(grab_window(w), tab_crop), "tab_media_youtube")
-    mix_title = next(lbl for lbl in sc.findChildren(main_window.QLabel) if "окремих програм" in lbl.text())
-    sc.verticalScrollBar().setValue(mix_title.mapTo(sc.widget(), QPoint(0, 0)).y() - 140)
-    pump(120)
-    save(crop(grab_window(w), tab_crop), "tab_media_mixer")
-    sc.verticalScrollBar().setValue(0)
 
     # 9. Віртуальна клавіатура
     w.switch_tab("Клавіатура")

@@ -129,7 +129,6 @@ class ProfileWidget(QFrame):
         a_ren = QAction(icons.icon("rename", ICON_COLOR), "Перейменувати", self)
         a_dup = QAction(icons.icon("copy", ICON_COLOR), "Дублювати профіль", self)
         a_exp = QAction(icons.icon("export", ICON_COLOR), "Експорт профілю (.json)", self)
-        a_imp = QAction(icons.icon("import", ICON_COLOR), "Імпорт профілю (.json)", self)
 
         preset_menu = menu.addMenu(icons.icon("sparkles", ICON_ACCENT), "Завантажити пресет...")
         preset_actions = {}
@@ -146,7 +145,6 @@ class ProfileWidget(QFrame):
         menu.addAction(a_dup)
         menu.addSeparator()
         menu.addAction(a_exp)
-        menu.addAction(a_imp)
         menu.addSeparator()
         menu.addAction(a_clear)
         menu.addAction(a_del)
@@ -166,14 +164,18 @@ class ProfileWidget(QFrame):
             self.main_app.duplicate_profile(self.index)
         elif action == a_exp and hasattr(self.main_app, 'export_profile'):
             self.main_app.export_profile(self.index)
-        elif action == a_imp and hasattr(self.main_app, 'import_profile'):
-            self.main_app.import_profile()
         elif action in preset_actions and hasattr(self.main_app, 'apply_preset_to_profile'):
             self.main_app.apply_preset_to_profile(self.index, preset_actions[action])
         elif action == a_clear and hasattr(self.main_app, 'clear_profile'):
-            self.main_app.clear_profile(self.index)
+            if self.main_app.confirm("Очистити профіль",
+                                     f"Прибрати всі призначення з профілю «{self.name}»?\n\n"
+                                     "Перемикання профілів на кнопках залишиться."):
+                self.main_app.clear_profile(self.index)
         elif action == a_del and hasattr(self.main_app, 'delete_profile'):
-            self.main_app.delete_profile(self.index)
+            if self.main_app.confirm("Видалити профіль",
+                                     f"Видалити профіль «{self.name}»?\n\nЦю дію не можна скасувати. "
+                                     "Порада: спершу експортуйте його у файл."):
+                self.main_app.delete_profile(self.index)
 
     def rename_profile(self):
         from PySide6.QtWidgets import QInputDialog
@@ -620,7 +622,7 @@ class EncoderCompoundWidget(QWidget):
                 add_mode_act = None
                 clear_modes_act = None
                 if part == "center" and self.main_app.staged_val and self.main_app.staged_val.startswith("ENC:"):
-                    add_mode_act = menu.addAction(icons.icon("plus", ICON_ACCENT), f"Додати «{self.main_app.staged_name}» у Smart Dial")
+                    add_mode_act = menu.addAction(icons.icon("plus", ICON_ACCENT), f"Додати «{self.main_app.staged_name}» як ще один режим")
                 if part == "center":
                     clear_modes_act = menu.addAction(icons.icon("eraser", ICON_COLOR), "Очистити додаткові режими крутилки")
                     menu.addSeparator()
@@ -1001,11 +1003,17 @@ class FloatingDragOverlay(QWidget):
         p.drawText(text_rect, Qt.AlignmentFlag.AlignVCenter | Qt.AlignmentFlag.AlignLeft, elided)
         p.end()
 
+def is_rotation_action(val):
+    """Дія для обертання крутилки (призначається на центр крутилки)."""
+    return bool(val) and val.startswith("ENC:") and val != "ENC:MODE_TOGGLE"
+
+
 class DraggableActionButton(QPushButton):
     def __init__(self, text, val, main_app, parent=None):
         super().__init__(text, parent)
-        self.val = val
+        self._val = ""
         self.main_app = main_app
+        self.val = val
         self.drag_start_pos = None
         self.is_dragging = False
         self.setObjectName("actionBtn")
@@ -1018,6 +1026,21 @@ class DraggableActionButton(QPushButton):
         self.ghost_anim.setEasingCurve(QEasingCurve.Type.OutQuad)
         self.ghost_anim.valueChanged.connect(self._update_ghost)
 
+    @property
+    def val(self):
+        return self._val
+
+    @val.setter
+    def val(self, value):
+        """Дії для крутилки позначаються круглим значком зі стрілками праворуч."""
+        self._val = value or ""
+        dial = "true" if is_rotation_action(self._val) else "false"
+        if self.property("dial") != dial:
+            self.setProperty("dial", dial)
+            self.style().unpolish(self)
+            self.style().polish(self)
+        self.update()
+
     def set_custom_icon(self, qicon):
         """Іконка лише там, де вона несе інформацію (іконка .exe-файлу, глобус для сайту)."""
         self.setIcon(qicon)
@@ -1028,8 +1051,10 @@ class DraggableActionButton(QPushButton):
         if not self.val or self.val.endswith(":None"):
             return ""
         macros = self.main_app.config.get("MACROS", {}) if hasattr(self.main_app, "config") else {}
-        return hints.action_hint(self.val, self.main_app.get_fname(self.val) if hasattr(self.main_app, "get_fname") else "",
-                                 macros_cfg=macros)
+        val = self.val.replace(":?", ":0")        # «Перейти на профіль…» — профіль вибирають потім
+        title = self.text().rstrip("…") if self.val.endswith(":?") else (
+            self.main_app.get_fname(val) if hasattr(self.main_app, "get_fname") else "")
+        return hints.action_hint(val, title, macros_cfg=macros)
 
     def _update_ghost(self, val):
         self.ghost_alpha = val
@@ -1096,7 +1121,7 @@ class DraggableActionButton(QPushButton):
 
         if part == "center":
             if not is_enc_action:
-                return False, {"center": BTN_DANGER, "outer": ACCENT}, "Центр — для дій обертання (гучність, скрол, масштаб, таймлайн)"
+                return False, {"center": BTN_DANGER, "outer": ACCENT}, "Центр крутилки — лише для дій зі значком крутилки"
             return True, None, None
 
         elif part in ["left", "right"]:
@@ -1104,7 +1129,7 @@ class DraggableActionButton(QPushButton):
 
         elif part == "sw":
             if is_enc_action:
-                return False, {"outer": BTN_DANGER, "center": ACCENT}, "Кнопка SW тільки для натискань або Smart Dial Toggle"
+                return False, {"outer": BTN_DANGER, "center": ACCENT}, "Натискання крутилки — для дій кнопок; дії зі значком крутилки ставте в центр"
             return True, None, None
 
         return False, None, None
@@ -1145,7 +1170,9 @@ class DraggableActionButton(QPushButton):
                                 if hasattr(self.main_app, 'drag_overlay'):
                                     self.main_app.drag_overlay.end_drag_absorb(target_center)
                                 target_bid = btn._get_bid_by_part(part)
-                                self.main_app.set_action(target_bid, self.val)
+                                val = self.main_app.resolve_action_value(self.val)
+                                if val:
+                                    self.main_app.set_action(target_bid, val)
                                 btn.trigger_drop_effect(part)
                         else:
                             if hasattr(self.main_app, 'drag_overlay'):
@@ -1162,12 +1189,14 @@ class DraggableActionButton(QPushButton):
                             if hasattr(self.main_app, 'tooltip'):
                                 self.main_app.tooltip.show_for(
                                     btn, f"<span style='color:{BTN_DANGER}'>✕</span>&nbsp;Ця дія — для крутилки: "
-                                         "перетягніть її на центр енкодера", "top")
+                                         "перетягніть її на центр крутилки", "top")
                                 QTimer.singleShot(2200, self.main_app.tooltip.hide_tip)
                         else:
                             if hasattr(self.main_app, 'drag_overlay'):
                                 self.main_app.drag_overlay.end_drag_absorb(target_center)
-                            self.main_app.set_action(bid, self.val)
+                            val = self.main_app.resolve_action_value(self.val)
+                            if val:
+                                self.main_app.set_action(bid, val)
                             btn.trigger_drop_effect()
                     break
 
@@ -1188,6 +1217,12 @@ class DraggableActionButton(QPushButton):
     def paintEvent(self, event):
         if self.ghost_alpha >= 255:
             super().paintEvent(event)
+            if self.property("dial") == "true":
+                p = QPainter(self)
+                p.setRenderHint(QPainter.RenderHint.Antialiasing)
+                col = ACCENT if self.property("staged") == "true" else "#7d8893"
+                icons.paint_icon(p, "rotate", QRectF(self.width() - 27, (self.height() - 18) / 2, 18, 18), col)
+                p.end()
             return
 
         p = QPainter(self)
@@ -1751,11 +1786,8 @@ class MacroEditor(QFrame):
         self.combo_mode_edit = AnimatedComboBox()
         self.combo_mode_edit.setFixedSize(230, 30)
         self.combo_mode_edit.setStyleSheet("QComboBox { background: #1a1a1a; border: 1px solid #444; color: #00e5ff; border-radius: 5px; padding: 2px 8px; font-size: 12px; font-weight: bold; }")
-        self.combo_mode_edit.addItems([
-            "One Shot (Один раз)",
-            "Repeat while held (Поки натиснуто)",
-            "Toggle (Вкл / Викл)"
-        ])
+        from config import MACRO_MODE_LABELS
+        self.combo_mode_edit.addItems(list(MACRO_MODE_LABELS.values()))
         self.combo_mode_edit.currentIndexChanged.connect(self.on_mode_changed)
         header.addWidget(self.combo_mode_edit)
         header.addStretch()
@@ -2602,6 +2634,52 @@ class InfoPopup(QWidget):
         
         lay.addWidget(frame)
 
+class ActionGroup(QFrame):
+    """Група дій у ледь помітному блоці: заголовок + вміст; за потреби згортається."""
+    toggled = Signal(bool)
+
+    def __init__(self, title, collapsible=False, expanded=True, header_extra=None, parent=None):
+        super().__init__(parent)
+        self.setObjectName("actionGroup")
+        self.collapsible = collapsible
+        lay = QVBoxLayout(self)
+        lay.setContentsMargins(10, 8, 10, 10)
+        lay.setSpacing(6)
+
+        head = QHBoxLayout()
+        head.setSpacing(6)
+        if collapsible:
+            self.header = QPushButton(title)
+            self.header.setObjectName("groupHeader")
+            self.header.setCursor(QCursor(Qt.CursorShape.PointingHandCursor))
+            self.header.setIconSize(QSize(14, 14))
+            self.header.clicked.connect(lambda: self.set_expanded(not self.body.isVisible(), emit=True))
+        else:
+            self.header = QLabel(title)
+            self.header.setObjectName("groupTitle")
+        head.addWidget(self.header)
+        if header_extra is not None:
+            head.addWidget(header_extra)
+        head.addStretch()
+        lay.addLayout(head)
+
+        self.body = QWidget()
+        self.body.setStyleSheet("background: transparent;")
+        self.body_layout = QVBoxLayout(self.body)
+        self.body_layout.setContentsMargins(0, 0, 0, 0)
+        self.body_layout.setSpacing(6)
+        lay.addWidget(self.body)
+        self.set_expanded(expanded)
+
+    def set_expanded(self, expanded, emit=False):
+        self.body.setVisible(expanded)
+        if self.collapsible:
+            self.header.setIcon(icons.icon("chevron-down" if expanded else "chevron-right", ACCENT))
+            self.header.setToolTip("Згорнути" if expanded else "Розгорнути")
+        if emit:
+            self.toggled.emit(expanded)
+
+
 class HelpButton(QPushButton):
     """Кнопка «?» поруч із налаштуваннями: покрокові підказки та інструкція користувача."""
     def __init__(self, parent=None):
@@ -2668,7 +2746,7 @@ class SettingsDialog(QDialog):
         self.cb_auto_prof.setStyleSheet(checkbox_style)
         layout.addWidget(self.cb_auto_prof)
 
-        self.cb_show_osd = QCheckBox("Екранний оверлей (HUD / OSD поверх ігор)")
+        self.cb_show_osd = QCheckBox("Екранний індикатор поверх ігор (OSD)")
         self.cb_show_osd.setCursor(QCursor(Qt.CursorShape.PointingHandCursor))
         self.cb_show_osd.setChecked(self.parent().config.get("show_osd", True))
         self.cb_show_osd.clicked.connect(self.toggle_osd)
@@ -2729,7 +2807,7 @@ class SettingsDialog(QDialog):
         self.combo_standalone.currentIndexChanged.connect(
             lambda _: main.set_standalone_profile(self.combo_standalone.currentData()))
         self.combo_standalone.setToolTip(
-            "Прошивка 1.3+: у пам'яті макропада зберігаються перші 8 профілів, макроси і Smart Dial —\n"
+            "Прошивка 1.3+: у пам'яті макропада зберігаються перші 8 профілів, макроси і режими крутилок —\n"
             "без програми працює все, що не потребує ПК (запуск програм, мікшер, мут мікрофона, YouTube).\n"
             "Старіша прошивка зберігає лише цей один профіль.")
         layout.addWidget(self.combo_standalone)

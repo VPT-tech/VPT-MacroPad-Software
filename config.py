@@ -13,30 +13,38 @@ TEXT_MAIN = "#ffffff"
 TEXT_SUB = "#888888"
 BTN_DANGER = "#ff3366"
 
+# Режими макросу: внутрішні значення (у конфігу та прошивці) -> назви в інтерфейсі
+MACRO_MODE_LABELS = {
+    "One Shot": "Один раз",
+    "Repeat while held": "Повторювати, поки тримаю",
+    "Toggle": "Увімк / вимк повтор",
+}
+MACRO_MODE_KEYS = list(MACRO_MODE_LABELS)
+
 FRIENDLY_NAMES = {
     "NONE": "НЕ ПРИЗНАЧЕНО",
-    "ENC:VOL": "Загальна гучність",
-    "ENC:SCROLL": "Прокрутка сторінки",
+    "ENC:VOL": "Гучність системи",
+    "ENC:SCROLL": "Прокрутка",
     "ENC:BRIGHTNESS": "Яскравість монітора",
-    "ENC:ZOOM": "Масштаб (Ctrl+ / Ctrl-)",
-    "ENC:TIMELINE": "Таймлайн (⬅ / ➡)",
-    "ENC:BRUSH": "Розмір пензля ([ / ])",
-    "ENC:UNDO_REDO": "Історія (Undo / Redo)",
-    "ENC:MODE_TOGGLE": "Зміна режиму крутилки (Smart Dial)",
+    "ENC:ZOOM": "Масштаб",
+    "ENC:TIMELINE": "Таймлайн (← / →)",      # прибрано зі списку, лишилось для старих конфігів
+    "ENC:BRUSH": "Розмір пензля ([ / ])",    # прибрано зі списку, лишилось для старих конфігів
+    "ENC:UNDO_REDO": "Скасувати / повторити",
+    "ENC:MODE_TOGGLE": "Зміна режиму крутилки",
     "SYS:SLEEP": "Режим сну",
-    "SYS:SNIP": "Скріншот",
+    "SYS:SNIP": "Знімок екрана",
     "SYS:TASK": "Диспетчер завдань",
-    "SYS:DESKTOP": "Згорнути вікна",
-    "SYS:LOCK": "Блокування ПК",
+    "SYS:DESKTOP": "Згорнути всі вікна",
+    "SYS:LOCK": "Заблокувати ПК",
     "SYS:PROFILE_NEXT": "Наступний профіль",
     "SYS:PROFILE_PREV": "Попередній профіль",
-    "MED:PLAY": "Play / Pause",
+    "MED:PLAY": "Пауза / відтворення",
     "MED:NEXT": "Наступний трек",
     "MED:PREV": "Попередній трек",
-    "MED:MUTE": "Вимкнути звук (Система)",
+    "MED:MUTE": "Вимкнути звук",
     "MED:MIC_MUTE": "Вимкнути мікрофон",
-    "MED:VOL_UP": "Збільшити гучність",
-    "MED:VOL_DOWN": "Зменшити гучність",
+    "MED:VOL_UP": "Гучність +",
+    "MED:VOL_DOWN": "Гучність −",
     "HOTKEY:ctrl+c": "Копіювати",
     "HOTKEY:ctrl+v": "Вставити",
     "HOTKEY:ctrl+x": "Вирізати",
@@ -63,7 +71,7 @@ FRIENDLY_NAMES = {
     "CMD:start spotify:": "Spotify",
     "EXT:YT_FWD": "Ютуб: Вперед",
     "EXT:YT_BACK": "Ютуб: Назад",
-    "EXT:YT_PLAYPAUSE": "Ютуб: Play / Pause",
+    "EXT:YT_PLAYPAUSE": "Ютуб: пауза / відтворення",
     "EXT:YT_NEXT": "Ютуб: Наступне відео",
     "EXT:YT_PREV": "Ютуб: Попереднє відео",
     "EXT:YT_RESTART": "Ютуб: На початок",
@@ -440,9 +448,21 @@ QPushButton#assignBtn {{ background-color: {BG_HOVER}; border: none; font-size: 
 QPushButton#assignBtn[ready="true"] {{ background-color: {ACCENT}; color: {BG_MAIN}; }}
 QPushButton#delBtn {{ background-color: transparent; border: 1px solid {BTN_DANGER}; color: {BTN_DANGER}; border-radius: 5px; font-size: 16px; padding: 5px; }}
 QPushButton#delBtn:hover {{ background-color: {BTN_DANGER}; color: white; }}
-QPushButton#actionBtn {{ background-color: transparent; border: 1px solid #333; text-align: left; padding-left: 15px; }}
+QPushButton#actionBtn {{ background-color: transparent; border: 1px solid #2c2c2c; text-align: left; padding: 8px 12px;
+                         font-weight: normal; font-size: 13px; }}
+QPushButton#actionBtn[dial="true"] {{ padding-right: 32px; }}
 QPushButton#actionBtn:hover {{ background-color: {BG_HOVER}; border: 1px solid {ACCENT}; }}
 QPushButton#actionBtn[staged="true"] {{ background-color: #1a2a3a; border: 1px solid {ACCENT}; color: {ACCENT}; }}
+QFrame#actionGroup {{ background-color: #141414; border: 1px solid #1e1e1e; border-radius: 10px; }}
+QLabel#groupTitle {{ color: {ACCENT}; font-weight: bold; font-size: 12px; background: transparent; border: none; }}
+QLabel#groupNote {{ color: {TEXT_SUB}; font-size: 12px; background: transparent; border: none; }}
+QPushButton#groupHeader {{ border: none; background: transparent; color: {ACCENT}; font-weight: bold; font-size: 12px;
+                           text-align: left; padding: 2px 0px; }}
+QPushButton#groupHeader:hover {{ color: #66f0ff; background: transparent; border: none; }}
+QPushButton#stepBtn {{ border: 1px solid #2c2c2c; border-radius: 5px; padding: 0px; font-size: 12px; font-weight: normal;
+                       color: {TEXT_SUB}; background: transparent; }}
+QPushButton#stepBtn:checked {{ border: 1px solid {ACCENT}; color: {ACCENT}; background: rgba(0, 229, 255, 0.10); }}
+QPushButton#stepBtn:hover {{ border: 1px solid #555; }}
 
 QComboBox {{ background-color: #1a1a1a; border: 1px solid #444; color: #ffffff; border-radius: 5px; padding: 8px; font-size: 14px; }}
 QComboBox:hover {{ border: 1px solid #666; }}

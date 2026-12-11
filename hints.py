@@ -329,12 +329,12 @@ class TooltipRouter(QObject):
 ACTION_HINTS = {
     "SYS:PROFILE_NEXT": "Перемикає на наступний профіль (після останнього — знову на перший).",
     "SYS:PROFILE_PREV": "Перемикає на попередній профіль.",
-    "SYS:PROFILE_GOTO:": "Одразу вмикає профіль, вибраний у списку вище.",
-    "SYS:PROFILE_HOLD:": "Поки кнопку тримаєте, діє вибраний профіль — як Shift або Fn на клавіатурі. "
-                         "Відпустили — повертається попередній.",
-    "ENC:MODE_TOGGLE": "Призначте на натискання енкодера (верхня дуга): кожне натискання перемикає "
+    "SYS:PROFILE_GOTO:": "Одразу вмикає профіль, який ви виберете зі списку.",
+    "SYS:PROFILE_HOLD:": "Поки кнопку тримаєте, діє інший профіль (вибирається зі списку) — як Shift на "
+                         "клавіатурі дає інші символи. Відпустили — повертається попередній.",
+    "ENC:MODE_TOGGLE": "Призначте на натискання крутилки (верхня дуга): кожне натискання перемикає "
                        "режим його крутилки, напр. гучність → прокрутка → яскравість. Режими додаються "
-                       "правим кліком по центру енкодера.",
+                       "правим кліком по центру крутилки.",
     "ENC:BRIGHTNESS": "Крутилка змінює яскравість монітора. З програмою — усіх моніторів (DDC/CI), "
                       "без програми — клавішами яскравості (екран ноутбука).",
     "ENC:SCROLL": "Крутилка прокручує сторінку чи документ під курсором.",
@@ -410,4 +410,8 @@ def action_hint(act, title="", macros_cfg=None):
     if not act or act == "NONE":
         return ""
     footer = "Клік — вибрати · можна перетягнути на кнопку макета"
-    return hint_html(html.escape(title) if title else "", [_hint_for(act), availability_line(act, macros_cfg)], footer)
+    lines = [_hint_for(act)]
+    if act.startswith("ENC:") and act != "ENC:MODE_TOGGLE":
+        lines.append("Дія для обертання — ставиться в центр крутилки")
+    lines.append(availability_line(act, macros_cfg))
+    return hint_html(html.escape(title) if title else "", lines, footer)

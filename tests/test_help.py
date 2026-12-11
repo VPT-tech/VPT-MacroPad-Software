@@ -145,9 +145,9 @@ def test_pad_tooltips_name_the_part_and_its_actions(window):
     assert "Кнопка 5" in window.get_btn_tooltip("BTN_5")
     window.set_action("BTN_5", "HOTKEY:ctrl+c")
     assert "Копіювати" in window.get_btn_tooltip("BTN_5")
-    assert "Енкодер 2 · натискання" in window.get_btn_tooltip("ENC_2_SW")
+    assert "Крутилка 2 · натискання" in window.get_btn_tooltip("ENC_2_SW")
     assert "поворот ліворуч" in window.get_btn_tooltip("ENC_3_L")
-    assert "Енкодер 1 · крутилка" in window.get_enc_tooltip("ENC_1")
+    assert "Крутилка 1 · обертання" in window.get_enc_tooltip("ENC_1")
 
 
 @pytest.mark.parametrize("size", [(1000, 650), (1200, 750), (1600, 900)])
