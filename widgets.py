@@ -786,7 +786,18 @@ class EncoderCompoundWidget(QWidget):
         if has_act(f"{self.enc_base_id}_SW"): p.drawEllipse(QPointF(cx, cy - 36.5), 2.2, 2.2)
         if has_act(f"{self.enc_base_id}_L"): p.drawEllipse(QPointF(cx - 13.5, cy + 27.5), 2.5, 2.5)
         if has_act(f"{self.enc_base_id}_R"): p.drawEllipse(QPointF(cx + 13.5, cy + 27.5), 2.5, 2.5)
-        if has_act(self.enc_base_id): p.drawEllipse(QPointF(cx, cy), 3.0, 3.0)
+        if has_act(self.enc_base_id):
+            # центр: іконка поточного режиму крутилки (гучність, прокрутка…), інакше — крапка
+            import pad_labels
+            act = self.main_app.get_enc_active_action(self.enc_base_id) if hasattr(self.main_app, "get_enc_active_action") else "NONE"
+            name = pad_labels.icon_name(act)
+            if name and icons.has_icon(name):
+                col = ACCENT if (self.hover_part == "center" or getattr(self.main_app, "selected_btn", None) == self.enc_base_id) else "#c7d0d9"
+                icons.paint_icon(p, name, QRectF(cx - 9, cy - 9, 18, 18), col)
+                p.setBrush(QColor("#ffffff"))
+                p.setPen(Qt.PenStyle.NoPen)
+            else:
+                p.drawEllipse(QPointF(cx, cy), 3.0, 3.0)
 
         # Фізичні дії на платі
         if self.hw_sw_glow > 0.01:
@@ -1344,6 +1355,44 @@ class PadButton(QPushButton):
                 self.rightClicked.emit(self.bid)
         super().mousePressEvent(event)
 
+    def _paint_label(self, p, triggers, is_muted=False):
+        """Іконка й коротка назва призначеної дії — видно без наведення курсора."""
+        import pad_labels
+        act = pad_labels.primary_action(triggers)
+        if act == "NONE":
+            return
+        app = self.main_app
+        text = pad_labels.caption(
+            act, app.get_fname, getattr(app, "launch_label", None),
+            lambda i: (app.config.get("PROFILES", [])[i].get("name", f"{i + 1}")
+                       if 0 <= i < len(app.config.get("PROFILES", [])) else f"#{i + 1}"))
+        w, h = self.width(), self.height()
+        qicon = None
+        name = pad_labels.icon_name(act)
+        if act.startswith(("EXE:", "APP:")) and hasattr(app, "launch_icon"):
+            qicon = app.launch_icon(act)          # справжня іконка програми
+        color = "#ff3366" if is_muted else "#c7d0d9"
+        has_icon = (qicon is not None and not qicon.isNull()) or bool(name)
+        font = QFont(self.font())
+        font.setPixelSize(11)
+        font.setBold(False)
+        p.setFont(font)
+        fm = p.fontMetrics()
+        lines = pad_labels.wrap_lines(text, fm, w - 14, 2 if has_icon else 3)
+        line_h = fm.height()
+        if has_icon:
+            icon_rect = QRectF(w / 2 - 12, 14 if len(lines) > 1 else 20, 24, 24)
+            if qicon is not None and not qicon.isNull():
+                qicon.paint(p, icon_rect.toRect())
+            else:
+                icons.paint_icon(p, name, icon_rect, color)
+            top = icon_rect.bottom() + 5
+        else:
+            top = (h - line_h * len(lines)) / 2 - 4
+        p.setPen(QColor("#ff8aa5" if is_muted else "#dfe6ee"))
+        for i, ln in enumerate(lines):
+            p.drawText(QRectF(4, top + i * line_h, w - 8, line_h), Qt.AlignmentFlag.AlignHCenter | Qt.AlignmentFlag.AlignVCenter, ln)
+
     def paintEvent(self, event):
         super().paintEvent(event)
         triggers = self.main_app.get_button_triggers(self.bid) if hasattr(self.main_app, 'get_button_triggers') else {
@@ -1409,26 +1458,11 @@ class PadButton(QPushButton):
                 p.setBrush(col)
                 p.drawEllipse(self.width() - margin - d - (i * 10), self.height() - margin - d, d, d)
 
+            self._paint_label(p, triggers, is_muted)
             if is_muted and icon_type:
-                p.setPen(QPen(QColor("#ff3366"), 2, Qt.PenStyle.SolidLine, Qt.PenCapStyle.RoundCap, Qt.PenJoinStyle.RoundJoin))
+                # звук / мікрофон вимкнено — червона рамка (іконка в центрі теж червона)
+                p.setPen(QPen(QColor("#ff3366"), 2))
                 p.setBrush(Qt.BrushStyle.NoBrush)
-                ix = self.width() - 24
-                iy = 8
-                if icon_type == "audio":
-                    p.drawLine(ix + 2, iy + 6, ix + 5, iy + 6)
-                    p.drawLine(ix + 5, iy + 6, ix + 9, iy + 2)
-                    p.drawLine(ix + 9, iy + 2, ix + 9, iy + 14)
-                    p.drawLine(ix + 9, iy + 14, ix + 5, iy + 10)
-                    p.drawLine(ix + 5, iy + 10, ix + 2, iy + 10)
-                    p.drawLine(ix + 2, iy + 10, ix + 2, iy + 6)
-                    p.drawLine(ix + 12, iy + 5, ix + 16, iy + 9)
-                    p.drawLine(ix + 16, iy + 5, ix + 12, iy + 9)
-                elif icon_type == "mic":
-                    p.drawRoundedRect(ix + 6, iy + 2, 4, 7, 2, 2)
-                    p.drawArc(ix + 3, iy + 4, 10, 8, 0, -180 * 16)
-                    p.drawLine(ix + 8, iy + 12, ix + 8, iy + 15)
-                    p.drawLine(ix + 5, iy + 15, ix + 11, iy + 15)
-                    p.drawLine(ix + 2, iy + 2, ix + 14, iy + 14)
                 p.drawRoundedRect(1, 1, self.width() - 2, self.height() - 2, 14, 14)
 
         if self.pulse_alpha > 0:
