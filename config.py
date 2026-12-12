@@ -30,7 +30,7 @@ FRIENDLY_NAMES = {
     "ENC:TIMELINE": "Таймлайн (← / →)",      # прибрано зі списку, лишилось для старих конфігів
     "ENC:BRUSH": "Розмір пензля ([ / ])",    # прибрано зі списку, лишилось для старих конфігів
     "ENC:UNDO_REDO": "Скасувати / повторити",
-    "ENC:MODE_TOGGLE": "Зміна режиму крутилки",
+    "ENC:MODE_TOGGLE": "Перемкнути режим крутилки",
     "SYS:SLEEP": "Режим сну",
     "SYS:SNIP": "Знімок екрана",
     "SYS:TASK": "Диспетчер завдань",
@@ -471,6 +471,9 @@ QComboBox QAbstractItemView {{ background-color: #222222; color: #ffffff; select
 
 QLineEdit {{ background-color: {BG_MAIN}; border: 1px solid #333; color: {TEXT_MAIN}; border-radius: 5px; padding: 8px; font-size: 14px; }}
 QLineEdit:focus {{ border: 1px solid {ACCENT}; }}
+QPlainTextEdit#growText {{ background-color: {BG_MAIN}; border: 1px solid #333; color: {TEXT_MAIN}; border-radius: 5px;
+                           padding: 4px 4px; font-size: 14px; }}
+QPlainTextEdit#growText:focus {{ border: 1px solid {ACCENT}; }}
 QScrollArea {{ border: none; background-color: transparent; }}
 QScrollArea > QWidget > QWidget {{ background-color: transparent; }}
 

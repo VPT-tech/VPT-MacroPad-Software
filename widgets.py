@@ -10,7 +10,7 @@ import ctypes
 from PySide6.QtWidgets import (QWidget, QVBoxLayout, QHBoxLayout, QGridLayout, 
                              QPushButton, QLabel, QScrollArea, QFrame, 
                              QComboBox, QLineEdit, QMenu, QDialog, QSizePolicy, QInputDialog,
-                             QWidgetAction, QCheckBox)
+                             QWidgetAction, QCheckBox, QPlainTextEdit)
 from PySide6.QtCore import (Qt, Signal, QTimer, QVariantAnimation, QPropertyAnimation, 
                             QEasingCurve, QPoint, QPointF, QSize, QRect, QRectF)
 from PySide6.QtGui import (QPainter, QPainterPath, QPolygonF, QColor, QPen, 
@@ -2667,6 +2667,64 @@ class InfoPopup(QWidget):
         flay.addWidget(btn)
         
         lay.addWidget(frame)
+
+class AutoGrowTextEdit(QPlainTextEdit):
+    """Поле тексту, що росте у висоту разом із текстом (з переносом рядків), щоб було видно
+    весь текст; після max_lines рядків — прокрутка. Enter — submitted, Shift+Enter — новий рядок."""
+    submitted = Signal()
+
+    def __init__(self, placeholder="", max_lines=5, parent=None):
+        super().__init__(parent)
+        self.max_lines = max_lines
+        self.setObjectName("growText")
+        self.setPlaceholderText(placeholder)
+        self.setTabChangesFocus(True)
+        self.setLineWrapMode(QPlainTextEdit.LineWrapMode.WidgetWidth)
+        self.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
+        self.setVerticalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
+        self.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Fixed)
+        self.document().documentLayout().documentSizeChanged.connect(lambda _s: self._fit_height())
+        self._fit_height()
+
+    def _line_count(self):
+        """Кількість видимих рядків з урахуванням переносу."""
+        doc = self.document()
+        n = 0
+        block = doc.begin()
+        while block.isValid():
+            lay = block.layout()
+            n += max(1, lay.lineCount() if lay is not None else 1)
+            block = block.next()
+        return max(1, n)
+
+    def _fit_height(self):
+        lines = self._line_count()
+        shown = min(lines, self.max_lines)
+        fm = self.fontMetrics()
+        margins = self.contentsMargins()
+        doc_margin = self.document().documentMargin()
+        h = int(shown * fm.lineSpacing() + 2 * doc_margin + margins.top() + margins.bottom() + 2)
+        self.setFixedHeight(max(h, 38))
+        self.setVerticalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAsNeeded if lines > self.max_lines
+                                        else Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
+
+    def resizeEvent(self, e):
+        super().resizeEvent(e)
+        self._fit_height()      # інша ширина — інший перенос
+
+    def keyPressEvent(self, e):
+        if e.key() in (Qt.Key.Key_Return, Qt.Key.Key_Enter) and not (e.modifiers() & Qt.KeyboardModifier.ShiftModifier):
+            self.submitted.emit()
+            return
+        super().keyPressEvent(e)
+
+    # той самий інтерфейс, що й QLineEdit
+    def text(self):
+        return self.toPlainText()
+
+    def setText(self, text):
+        self.setPlainText(text)
+
 
 class ActionGroup(QFrame):
     """Група дій у ледь помітному блоці: заголовок + вміст; за потреби згортається."""

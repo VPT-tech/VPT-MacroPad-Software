@@ -74,7 +74,7 @@ def test_dial_actions_are_marked(window):
     assert _btn(window, "ENC:VOL").property("dial") == "true"
     assert _btn(window, "ENC:YT_SEEK").property("dial") == "true"
     assert _btn(window, "MED:PLAY").property("dial") == "false"
-    assert _btn(window, "ENC:MODE_TOGGLE").property("dial") == "false"     # це дія для натискання
+    assert not any(b.val == "ENC:MODE_TOGGLE" for b in window.all_action_btns)   # тепер — сама, на утриманні
     assert "центр крутилки" in _btn(window, "ENC:SCROLL").vpt_hint()
 
 

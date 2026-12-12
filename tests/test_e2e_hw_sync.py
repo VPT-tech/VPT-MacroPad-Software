@@ -396,7 +396,7 @@ def test_e2e_board_memory_v3(qapp, monkeypatch, fresh_config):
         n_hid = len(sim.hid)
         sim._ctl("#enc 0 1")
         assert wait_until(qapp, lambda: "+c233" in sim.hid[n_hid:])      # гучність + (плата)
-        tap(qapp, sim, PIN_ENC1_SW)                                      # Smart Dial: режим перемикає програма
+        tap(qapp, sim, PIN_ENC1_SW, hold_ms=450)                         # режим крутилки — утриманням (програма)
         assert wait_until(qapp, lambda: "ENC_MODE:0:1" in sim.rx)
         n_hid = len(sim.hid)
         sim._ctl("#enc 0 1")
@@ -411,7 +411,7 @@ def test_e2e_board_memory_v3(qapp, monkeypatch, fresh_config):
         n_hid = len(sim.hid)
         sim._ctl("#enc 0 1")
         assert wait_until(qapp, lambda: "+c233" in sim.hid[n_hid:])      # стартовий профіль 4, режим 1
-        tap(qapp, sim, PIN_ENC1_SW)                                      # Smart Dial без програми
+        tap(qapp, sim, PIN_ENC1_SW, hold_ms=450)                         # режим крутилки без програми — теж утриманням
         pump(qapp, 50)
         n_hid = len(sim.hid)
         sim._ctl("#enc 0 1")

@@ -3,12 +3,11 @@
 
 Не потрібно шукати .exe на диску: у списку є і звичайні програми (зокрема ті, що
 ставляться в AppData — Claude, Discord…), і програми з Microsoft Store (Spotify тощо).
-Для портативних програм лишається «Інший файл…» — власний діалог Qt, а не системний
-(системний на деяких ПК підвисав через розширення Провідника, завантажені в процес).
+Для портативних програм лишається «Інший файл…» — звичайний провідник Windows.
 """
 import os
 
-from PySide6.QtCore import Qt, QThread, Signal, QSize, QTimer, QFileInfo, QUrl, QItemSelectionModel
+from PySide6.QtCore import Qt, QThread, Signal, QSize, QTimer, QFileInfo, QItemSelectionModel
 from PySide6.QtGui import QCursor, QIcon
 from PySide6.QtWidgets import (QDialog, QVBoxLayout, QHBoxLayout, QLabel, QLineEdit, QListWidget,
                                QListWidgetItem, QPushButton, QFileDialog, QAbstractItemView, QFileIconProvider)
@@ -72,49 +71,18 @@ def shutdown_loader(timeout_ms=3000):
 
 
 def pick_file(parent, title="Виберіть файл", folder=False, start_dir=None):
-    """Власний діалог Qt (не системний). Ярлики (.lnk) повертаються як є — з їхніми параметрами."""
-    dlg = QFileDialog(parent, title, start_dir or _default_dir(folder))
-    dlg.setOption(QFileDialog.Option.DontUseNativeDialog, True)
-    dlg.setOption(QFileDialog.Option.DontResolveSymlinks, True)
+    """Звичайний провідник Windows. Ярлики (.lnk) повертаються як є — з їхніми параметрами
+    (інакше для Claude, Discord тощо зберігся б Update.exe без параметрів запуску)."""
     if folder:
-        dlg.setFileMode(QFileDialog.FileMode.Directory)
-        dlg.setOption(QFileDialog.Option.ShowDirsOnly, True)
+        path = QFileDialog.getExistingDirectory(
+            parent, title, start_dir or _default_dir(True),
+            QFileDialog.Option.ShowDirsOnly | QFileDialog.Option.DontResolveSymlinks)
     else:
-        dlg.setFileMode(QFileDialog.FileMode.ExistingFile)
-        dlg.setNameFilters(["Програми та ярлики (*.exe *.lnk *.bat *.cmd *.appref-ms)", "Усі файли (*)"])
-    dlg.setSidebarUrls([QUrl.fromLocalFile(d) for d in _sidebar_dirs()])
-    dlg.setStyleSheet(_FILE_DIALOG_STYLE)
-    dlg.resize(880, 560)
-    if dlg.exec() and dlg.selectedFiles():
-        return os.path.normpath(dlg.selectedFiles()[0])
-    return ""
-
-
-_FILE_DIALOG_STYLE = f"""
-    QDialog {{ background-color: {BG_MAIN}; color: {TEXT_MAIN}; }}
-    QTreeView, QListView {{ background: #111; color: #e6e6e6; border: 1px solid #2a2a2a; border-radius: 6px;
-                            selection-background-color: rgba(0, 229, 255, 0.22); selection-color: #ffffff; }}
-    QHeaderView {{ background: #181818; border: none; }}
-    QHeaderView::section {{ background: #181818; color: {TEXT_SUB}; border: none; border-right: 1px solid #222;
-                            padding: 4px 6px; }}
-    QLabel {{ color: {TEXT_SUB}; }}
-    QToolButton {{ background: transparent; border: 1px solid #333; border-radius: 4px; padding: 3px; }}
-    QToolButton:hover {{ border: 1px solid {ACCENT}; }}
-"""
-
-
-def _sidebar_dirs():
-    """Бічна панель: робочий стіл, завантаження, Program Files, меню «Пуск», домашня тека."""
-    home = os.path.expanduser("~")
-    cands = [os.path.join(home, "Desktop"), os.path.join(home, "Downloads"),
-             os.environ.get("ProgramFiles", ""), os.environ.get("ProgramFiles(x86)", ""),
-             os.path.join(os.environ.get("LOCALAPPDATA", ""), "Programs") if os.environ.get("LOCALAPPDATA") else ""]
-    cands += app_catalog.start_menu_dirs() + [home]
-    out = []
-    for d in cands:
-        if d and os.path.isdir(d) and d not in out:
-            out.append(d)
-    return out
+        path, _ = QFileDialog.getOpenFileName(
+            parent, title, start_dir or _default_dir(False),
+            "Програми та ярлики (*.exe *.lnk *.bat *.cmd *.appref-ms);;Усі файли (*)",
+            options=QFileDialog.Option.DontResolveSymlinks)
+    return os.path.normpath(path) if path else ""
 
 
 def _default_dir(folder):

@@ -218,7 +218,9 @@ def test_window_board_sync_commands(window):
     w.switch_profile(1, persist=False)
     assert w._board_sync_cmds() == ["PROFILE:1:0"]
 
-    # Smart Dial: режим, вибраний у програмі, передається платі
+    # Режими крутилки: режим, вибраний у програмі, передається платі. На утриманні натискання
+    # крутилки 3 у NumPad — «наступний профіль»: програма питає, чи замінити його перемиканням режимів
+    w.confirm = lambda title, text: True
     w.add_enc_smart_mode("ENC_3", "ENC:SCROLL")
     cmds = w._board_sync_cmds()
     assert cmds == [f"CFG_PROFILE:1:{w._board_image['profiles'][1]}", "CFG_SAVE"]

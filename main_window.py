@@ -81,6 +81,22 @@ def sanitize_profile(prof, fallback_name="Профіль"):
         out.pop("enc_modes", None)
     return out
 
+def migrate_mode_toggle(prof):
+    """Старі налаштування: перемикач режимів крутилки стояв на звичайному натисканні — переносимо
+    його на утримання (якщо воно вільне), щоб натискання знову було для звичайної дії."""
+    acts = prof.get("actions") or {}
+    for i in range(1, 4):
+        base = f"ENC_{i}"
+        if len((prof.get("enc_modes") or {}).get(base, [])) < 2:
+            continue
+        raw = acts.get(f"{base}_SW")
+        tr = dict(raw) if isinstance(raw, dict) else {"tap": raw or "NONE", "dtap": "NONE", "hold": "NONE"}
+        if tr.get("tap") == "ENC:MODE_TOGGLE" and tr.get("hold", "NONE") in ("NONE", None, ""):
+            tr["tap"], tr["hold"] = "NONE", "ENC:MODE_TOGGLE"
+            tr.setdefault("dtap", "NONE")
+            acts[f"{base}_SW"] = tr
+
+
 class RightPanel(QFrame):
     def __init__(self, main_app):
         super().__init__()
@@ -833,6 +849,8 @@ class MacroPadPro(QMainWindow):
                     profiles.append(sp)
         if not profiles:
             profiles = [copy.deepcopy(p) for p in BUILTIN_PRESETS.values()]
+        for prof in profiles:
+            migrate_mode_toggle(prof)
         config_data["PROFILES"] = profiles
         if "show_osd" not in config_data: config_data["show_osd"] = True
         if not isinstance(config_data.get("LABELS"), dict): config_data["LABELS"] = {}
@@ -909,6 +927,7 @@ class MacroPadPro(QMainWindow):
                         del prof["enc_modes"][bid]
                     else:
                         prof["enc_modes"][bid] = [val]
+                    self._drop_mode_toggle(bid)
 
         if commit:
             self.save_config()
@@ -944,11 +963,31 @@ class MacroPadPro(QMainWindow):
         idx = self.enc_mode_indices.get(base_enc, 0) % len(modes)
         return modes[idx]
 
+    MODES_NOTE = "Режим перемикається <b>утриманням</b> натискання крутилки"
+
+    def _drop_mode_toggle(self, base_enc):
+        """Прибирає «Перемкнути режим крутилки» з натискання крутилки (режим лишився один)."""
+        sw = f"{base_enc}_SW"
+        for slot in ("hold", "tap", "dtap"):
+            if self.get_action(sw, slot) == "ENC:MODE_TOGGLE":
+                self.set_action(sw, "NONE", slot, commit=False)
+
     def add_enc_smart_mode(self, base_enc, act_val):
+        """Ще один режим крутилки. Режими перемикаються УТРИМАННЯМ натискання крутилки, а звичайне
+        натискання лишається для своєї дії (раніше перемикач займав натискання, і призначена на
+        нього дія переставала працювати)."""
         profiles = self.config.get("PROFILES", [])
         if not profiles or self.active_profile_idx >= len(profiles):
             return
         prof = profiles[self.active_profile_idx]
+        sw = f"{base_enc}_SW"
+        hold = self.get_action(sw, "hold")
+        if hold not in ("NONE", "ENC:MODE_TOGGLE"):
+            n = base_enc.replace("ENC_", "")
+            if not self.confirm("Режими крутилки",
+                                f"Режими крутилки {n} перемикаються утриманням її натискання, а на утриманні зараз "
+                                f"«{self.get_fname(hold)}».\n\nЗамінити його перемиканням режимів?"):
+                return
         if "enc_modes" not in prof:
             prof["enc_modes"] = {}
         modes = list(self.get_enc_modes(base_enc))
@@ -957,11 +996,24 @@ class MacroPadPro(QMainWindow):
         prof["enc_modes"][base_enc] = modes
         if self.get_action(base_enc) == "NONE":
             prof.setdefault("actions", {})[base_enc] = modes[0]
-        if self.get_action(f"{base_enc}_SW", "tap") == "NONE":
-            self.set_action(f"{base_enc}_SW", "ENC:MODE_TOGGLE", "tap", commit=False)
+        if self.get_action(sw, "tap") == "ENC:MODE_TOGGLE":
+            self.set_action(sw, "NONE", "tap", commit=False)      # старий варіант — перемикач на натисканні
+        if len(modes) >= 2:
+            self.set_action(sw, "ENC:MODE_TOGGLE", "hold", commit=False)
         self.save_config()
         self.sync_hardware_bindings(save_eeprom=True)
         self.refresh_pad_dots()
+        if len(modes) >= 2:
+            self.show_modes_notice(base_enc)
+
+    def show_modes_notice(self, base_enc, ms=3000):
+        """На 3 с біля крутилки: як перемикати режими (далі — у підказці при наведенні)."""
+        enc = self.ui_pad_btns.get(base_enc)
+        if enc is None:
+            return
+        self.tooltip.show_for(enc, hint_html("Кілька режимів крутилки",
+                                             [self.MODES_NOTE, "Звичайне натискання працює як і раніше"]), "top")
+        QTimer.singleShot(ms, self.tooltip.hide_tip)
 
     def clear_enc_smart_modes(self, base_enc):
         profiles = self.config.get("PROFILES", [])
@@ -971,6 +1023,7 @@ class MacroPadPro(QMainWindow):
         if "enc_modes" in prof and base_enc in prof["enc_modes"]:
             del prof["enc_modes"][base_enc]
         self.enc_mode_indices[base_enc] = 0
+        self._drop_mode_toggle(base_enc)
         self.save_config()
         # Активна дія центру могла змінитись — плата має про це дізнатись
         self.sync_hardware_bindings(save_eeprom=True)
@@ -1002,13 +1055,22 @@ class MacroPadPro(QMainWindow):
                     "R": f"Крутилка {num} · поворот праворуч"}.get(sub, f"Крутилка {num} · обертання")
         return bid
 
+    def _modes_line(self, bid):
+        """Для крутилки з кількома режимами — як їх перемикати (видно при наведенні на будь-яку зону)."""
+        if not bid.startswith("ENC_"):
+            return None
+        base = "_".join(bid.split("_")[:2])
+        if len(self.get_enc_modes(base)) < 2:
+            return None
+        return f"<span style='color:{ACCENT}'>↻</span>&nbsp;{self.MODES_NOTE}"
+
     def get_btn_tooltip(self, bid):
-        """Підказка кнопки (або натискання / бокової зони енкодера): що призначено на клік,
+        """Підказка кнопки (або натискання / бокової зони крутилки): що призначено на клік,
         подвійний клік і утримання. Кольори маркерів — як точки на кнопках і кнопки режимів."""
         if bid.endswith("_L") or bid.endswith("_R"):
             val = self.get_action(bid)
             lines = [html.escape(self.get_fname(val)) if val != "NONE"
-                     else f"<span style='color:{TEXT_SUB}'>Нічого не призначено</span>"]
+                     else f"<span style='color:{TEXT_SUB}'>Нічого не призначено</span>", self._modes_line(bid)]
             return hint_html(self.part_title(bid), lines, "Спрацьовує на кожен крок повороту")
         tr = self.get_button_triggers(bid)
         lines = []
@@ -1018,6 +1080,7 @@ class MacroPadPro(QMainWindow):
                 lines.append(f"{dot(color)}&nbsp;{label}: <b>{html.escape(self.get_fname(tr[slot]))}</b>")
         if not lines:
             lines = [f"<span style='color:{TEXT_SUB}'>Нічого не призначено</span>"]
+        lines.append(self._modes_line(bid))
         return hint_html(self.part_title(bid), lines, "Клік — вибрати · правий клік — меню")
 
     def get_enc_tooltip(self, base_enc):
@@ -1027,8 +1090,8 @@ class MacroPadPro(QMainWindow):
             idx = self.enc_mode_indices.get(base_enc, 0) % len(modes)
             names = [f"<b style='color:{ACCENT}'>{html.escape(self.get_fname(m))}</b>" if i == idx
                      else html.escape(self.get_fname(m)) for i, m in enumerate(modes)]
-            return hint_html(self.part_title(base_enc), ["Режими: " + " → ".join(names)],
-                             "Режим перемикається дією «Зміна режиму крутилки» на натисканні")
+            return hint_html(self.part_title(base_enc), ["Режими: " + " → ".join(names), self._modes_line(base_enc)],
+                             "Клік — вибрати · правий клік — меню")
         val = self.get_action(base_enc)
         line = (f"<b>{html.escape(self.get_fname(val))}</b>" if val != "NONE"
                 else f"<span style='color:{TEXT_SUB}'>Нічого не призначено</span>")
@@ -1304,7 +1367,7 @@ class MacroPadPro(QMainWindow):
         if val.startswith("APP_MUTE:"): return f"Мут: {val.split(':')[-1].replace('.exe', '').capitalize()}"
         if val.startswith("HOTKEY:"): return val.split(":", 1)[1].upper()
         if val.startswith("TEXT:"):
-            txt = val.split(":", 1)[1]
+            txt = val.split(":", 1)[1].replace("\n", " ↵ ")
             return f"Текст: {txt[:10]}…" if len(txt) > 10 else f"Текст: {txt}"     # «…» лише якщо обрізано
         if val.startswith("MACRO:"): return f"Макрос: {val.split(':', 1)[1]}"
         if val.startswith("MULTI:"): return f"Мульти: {val.split(':', 1)[1]}"
@@ -1931,7 +1994,6 @@ class MacroPadPro(QMainWindow):
         g = self.new_group(s, "Крутилка")
         self.add_action_row(g, [("Яскравість монітора", "ENC:BRIGHTNESS"), ("Прокрутка", "ENC:SCROLL")])
         self.add_action_row(g, [("Масштаб", "ENC:ZOOM"), ("Скасувати / повторити", "ENC:UNDO_REDO")])
-        self.add_action_row(g, [("Зміна режиму крутилки", "ENC:MODE_TOGGLE")])
 
         g = self.new_group(s, "Windows")
         self.add_action_row(g, [("Диспетчер завдань", "SYS:TASK"), ("Згорнути всі вікна", "SYS:DESKTOP")])
@@ -2041,14 +2103,16 @@ class MacroPadPro(QMainWindow):
 
         g = self.new_group(k, "Швидке введення тексту")
         h_txt = QHBoxLayout()
-        self.inp_quick_text = QLineEdit()
-        self.inp_quick_text.setPlaceholderText("Введіть текст або шаблон...")
-        self.inp_quick_text.returnPressed.connect(lambda: self.add_recent("TEXT", self.inp_quick_text.text()))
+        h_txt.setAlignment(Qt.AlignmentFlag.AlignTop)
+        from widgets import AutoGrowTextEdit
+        self.inp_quick_text = AutoGrowTextEdit("Введіть текст… (Shift+Enter — новий рядок)")
+        self.inp_quick_text.setToolTip("Enter — додати текст у список, Shift+Enter — новий рядок")
+        self.inp_quick_text.submitted.connect(lambda: self.add_recent("TEXT", self.inp_quick_text.text()))
         h_txt.addWidget(self.inp_quick_text, stretch=1)
         btn_add_txt = QPushButton("Додати")
         btn_add_txt.setCursor(QCursor(Qt.CursorShape.PointingHandCursor))
         btn_add_txt.clicked.connect(lambda: self.add_recent("TEXT", self.inp_quick_text.text()))
-        h_txt.addWidget(btn_add_txt)
+        h_txt.addWidget(btn_add_txt, alignment=Qt.AlignmentFlag.AlignTop)
         g.addLayout(h_txt)
         self.texts_widget = QWidget()
         self.texts_layout = QVBoxLayout(self.texts_widget)
@@ -2222,7 +2286,8 @@ class MacroPadPro(QMainWindow):
         self.clear_layout(self.texts_layout)
         texts = self.config.get("RECENTS", {}).get("TEXT", [])
         for txt in reversed(texts):
-            short_txt = txt if len(txt) <= 22 else txt[:22] + "..."
+            one_line = txt.replace("\n", " ↵ ")
+            short_txt = one_line if len(one_line) <= 22 else one_line[:22] + "…"
             self.add_deletable_item(self.texts_layout, short_txt, f"TEXT:{txt}", self.ask_delete_recent)
 
     def launch_label(self, action):
@@ -2379,7 +2444,7 @@ class MacroPadPro(QMainWindow):
     RECENTS_LIMIT = 50
 
     def add_recent(self, r_type, val, refresh=True):
-        val = (val or "").strip() if r_type != "TEXT" else (val or "")
+        val = (val or "").strip() if r_type != "TEXT" else (val or "").rstrip("\n")
         if not val.strip():
             return
         if r_type not in self.config["RECENTS"]:
