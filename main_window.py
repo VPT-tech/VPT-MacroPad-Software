@@ -29,6 +29,8 @@ from config import *
 from utils import win_key_event, win_hotkey, get_app_path
 from threads import AudioScannerThread, SerialThread, WebSocketServerThread, MutePollerThread, ActiveWindowThread
 from widgets import *
+from keyboard_view import VirtualKeyboardPanel, combo_label
+from macro_editor import MacroEditorPanel, load_macro, plural_steps, action_count
 from action_executor import ActionExecutor
 from board_sync import (BOARD_MAX_PROFILES, TEMP_PROFILE, build_board_image, board_image_commands,
                         profile_enc_modes, profile_to_board_hex)
@@ -105,7 +107,7 @@ class RightPanel(QFrame):
 
     def resizeEvent(self, event):
         super().resizeEvent(event)
-        if hasattr(self.main_app, 'vkb_container') and self.main_app.vkb_container is not None:
+        if getattr(self.main_app, 'vkb_panel', None) is not None:
             self.main_app.update_dynamic_layout()
 
 class MacroPadPro(QMainWindow):
@@ -156,7 +158,7 @@ class MacroPadPro(QMainWindow):
 
         self.executor = ActionExecutor(self)
         self.active_vkb_keys = []
-        self.listening_action = None
+        self._vkb_progress = 0.0      # 0 — клавіатуру сховано, 1 — показано повністю
 
         # Усі підказки — одна бульбашка зі стрілкою (hints.py); стандартні setToolTip теж
         self.tooltip = HintBubble()
@@ -1365,7 +1367,7 @@ class MacroPadPro(QMainWindow):
         if val.startswith("EXT:YT_BACK:"): return f"Ютуб: Назад ({val.split(':')[-1]}с)"
         if val.startswith("ENC:APP:"): return f"Гучність: {val.split(':')[-1].replace('.exe', '').capitalize()}"
         if val.startswith("APP_MUTE:"): return f"Мут: {val.split(':')[-1].replace('.exe', '').capitalize()}"
-        if val.startswith("HOTKEY:"): return val.split(":", 1)[1].upper()
+        if val.startswith("HOTKEY:"): return combo_label(val.split(":", 1)[1])
         if val.startswith("TEXT:"):
             txt = val.split(":", 1)[1].replace("\n", " ↵ ")
             return f"Текст: {txt[:10]}…" if len(txt) > 10 else f"Текст: {txt}"     # «…» лише якщо обрізано
@@ -1454,7 +1456,7 @@ class MacroPadPro(QMainWindow):
         self.yt_popup.show()
 
     def eventFilter(self, obj, event):
-        is_recording = hasattr(self, 'macro_editor') and getattr(self.macro_editor, 'is_recording', False)
+        is_recording = getattr(getattr(self, 'macro_editor', None), 'is_recording', False)
 
         if is_recording:
             if event.type() in (QEvent.Type.MouseButtonPress, QEvent.Type.MouseButtonRelease, QEvent.Type.MouseButtonDblClick):
@@ -1478,8 +1480,8 @@ class MacroPadPro(QMainWindow):
                     self.deselect_action()
 
                 elif 460 <= local_pos.x() <= self.width():
-                    if getattr(self, 'macro_editor', None) and self.macro_editor.maximumHeight() == 0 and \
-                       getattr(self, 'vkb_container', None) and self.vkb_container.maximumHeight() == 0:
+                    if getattr(self, 'macro_editor', None) is not None and not self.macro_editor.isVisible() \
+                            and not self.vkb_visible():
                         self.deselect_pad()
 
         return super().eventFilter(obj, event)
@@ -1491,7 +1493,6 @@ class MacroPadPro(QMainWindow):
             b.setProperty("staged", "false")
             b.style().unpolish(b)
             b.style().polish(b)
-        self.macro_editor.hide_editor()
         self.set_vkb_visible(False)
         self.update_assign_ui()
 
@@ -1509,7 +1510,7 @@ class MacroPadPro(QMainWindow):
                     item.layout().deleteLater()
 
     def update_dynamic_layout(self):
-        if not hasattr(self, 'right_panel') or not hasattr(self, 'pad_frame') or not hasattr(self, 'vkb_container'):
+        if not hasattr(self, 'right_panel') or not hasattr(self, 'pad_frame') or not hasattr(self, 'vkb_panel'):
             return
         w = self.right_panel.width()
         h = self.right_panel.height()
@@ -1521,19 +1522,19 @@ class MacroPadPro(QMainWindow):
         side_by_side = w >= 30 + 340 + 20 + self.pad_frame.width() + 90
         M_W = editor_w if side_by_side else 0
 
-        MAX_ED = 140
-        MAX_VKB = 360
-        H_ed = self.macro_editor.height()
+        # Віртуальна клавіатура займає рівно стільки висоти, скільки їй потрібно при цій ширині
+        # (і не більше, ніж лишається під макетом) — масштабується сама, без прокрутки.
         H_pad = self.pad_frame.height()
-        H_vkb = self.vkb_container.height()
-        p1 = float(H_ed) / MAX_ED if MAX_ED > 0 else 0
-        p2 = float(H_vkb) / MAX_VKB if MAX_VKB > 0 else 0
-        N = 2.0 + p1 + p2
-        C = H_ed + H_pad + H_vkb
-        G = max(0.0, (h - C) / N)
-        Y_ed = int(G)
-        Y_pad = int(G + H_ed + (p1 * G))
-        Y_vkb = int(Y_pad + H_pad + (p2 * G))
+        kb_x = 20 + M_W
+        kb_w = max(10, w - 40 - M_W)
+        min_gap = 10
+        kb_max = max(0, h - H_pad - 3 * min_gap)
+        kb_full = self.vkb_panel.ideal_height(kb_w, kb_max) if kb_max > 0 else 0
+        p = max(0.0, min(1.0, self._vkb_progress))
+        H_vkb = int(round(kb_full * p))
+        G = max(0.0, (h - H_pad - H_vkb) / (2.0 + p))
+        Y_pad = int(G)
+        Y_vkb = int(Y_pad + H_pad + p * G)
 
         rem_w = w - (30 + M_W)
         available_w_for_center = w - 60 - M_W
@@ -1559,13 +1560,18 @@ class MacroPadPro(QMainWindow):
             self.multi_editor.setGeometry(30, 30, editor_w, h - 60)
             self.multi_editor.raise_()
 
-        self.macro_editor.setGeometry(30 + M_W, Y_ed, max(10, w - 60 - M_W), H_ed)
         self.pad_frame.setGeometry(pad_x, Y_pad, self.pad_frame.width(), H_pad)
-        self.vkb_container.setGeometry(30 + M_W, Y_vkb, max(10, w - 60 - M_W), H_vkb)
+        self.vkb_panel.setGeometry(kb_x, Y_vkb, kb_w, max(1, H_vkb))
+        self.vkb_panel.setVisible(H_vkb > 8)
 
         if hasattr(self, 'btn_update'):
             bw = 180
             self.btn_update.setGeometry((30 + M_W) + (rem_w - bw) // 2, 10, bw, 40)
+
+        if hasattr(self, 'macro_editor'):
+            self.macro_editor.setGeometry(0, 0, w, h)
+            if self.macro_editor.isVisible():
+                self.macro_editor.raise_()
 
     def set_trigger_mode(self, mode_key):
         self.current_trigger_type = mode_key
@@ -1689,7 +1695,6 @@ class MacroPadPro(QMainWindow):
         self.set_trigger_mode("tap")
 
         self.right_panel = RightPanel(self)
-        self.macro_editor = MacroEditor(self, self.right_panel)
         self.multi_editor = MultiLaunchEditor(self, self.right_panel)
 
         self.pad_frame = QFrame(self.right_panel)
@@ -1732,78 +1737,30 @@ class MacroPadPro(QMainWindow):
         self.profiles_layout.setSpacing(5)
         self.profiles_scroll.setWidget(self.profiles_container)
 
-        self.vkb_container = QFrame(self.right_panel)
-        self.vkb_container.setMinimumHeight(0)
-        self.vkb_container.setMaximumHeight(0)
-        vkb_layout = QVBoxLayout(self.vkb_container)
-        vkb_layout.setContentsMargins(0, 0, 0, 10)
-        vkb_layout.setSpacing(0)
-
-        vkb_centered_widget = QWidget()
-        vkb_centered_layout = QVBoxLayout(vkb_centered_widget)
-        vkb_centered_layout.setContentsMargins(0, 0, 0, 0)
-        vkb_centered_layout.setSpacing(10)
-
-        self.combo_header_widget = QWidget()
-        sp = self.combo_header_widget.sizePolicy()
-        sp.setRetainSizeWhenHidden(True)
-        self.combo_header_widget.setSizePolicy(sp)
-
-        combo_header = QHBoxLayout(self.combo_header_widget)
-        combo_header.setContentsMargins(0, 0, 0, 0)
-        combo_header.setAlignment(Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter)
-
-        self.lbl_vkb_combo = QLabel("Ваша комбінація: [ Порожньо ]")
-        self.lbl_vkb_combo.setStyleSheet(f"color: {ACCENT}; font-size: 16px; font-weight: bold;")
-
-        btn_vkb_clear = QPushButton("Очистити")
-        btn_vkb_clear.setIcon(icons.icon("close", BTN_DANGER))
-        btn_vkb_clear.setIconSize(QSize(12, 12))
-        btn_vkb_clear.setFixedSize(110, 32)
-        btn_vkb_clear.setStyleSheet(f"background: transparent; color: {BTN_DANGER}; border: 1px solid {BTN_DANGER}; border-radius: 5px;")
-        btn_vkb_clear.setCursor(QCursor(Qt.CursorShape.PointingHandCursor))
-        btn_vkb_clear.clicked.connect(self.clear_vkb_combo)
-
-        combo_header.addWidget(self.lbl_vkb_combo)
-        combo_header.addSpacing(20)
-        combo_header.addWidget(btn_vkb_clear)
-        combo_header.addStretch()
-
-        vkb_centered_layout.addWidget(self.combo_header_widget)
-
-        self.vkb = VirtualKeyboard()
-        self.vkb.key_pressed.connect(self.handle_vkb_key)
-
-        self.vkb_scroll = QScrollArea()
-        self.vkb_scroll.setWidgetResizable(True)
-        self.vkb_scroll.setStyleSheet("QScrollArea { border: none; background: transparent; }")
-        self.vkb_scroll.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAsNeeded)
-        self.vkb_scroll.setVerticalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAsNeeded)
-
-        vkb_scroll_wrapper = QWidget()
-        vkb_scroll_wrapper.setStyleSheet("background: transparent;")
-        wrapper_lay = QHBoxLayout(vkb_scroll_wrapper)
-        wrapper_lay.setContentsMargins(0, 0, 0, 0)
-        wrapper_lay.addStretch()
-        wrapper_lay.addWidget(self.vkb)
-        wrapper_lay.addStretch()
-
-        self.vkb_scroll.setWidget(vkb_scroll_wrapper)
-        vkb_centered_layout.addWidget(self.vkb_scroll)
-        vkb_layout.addWidget(vkb_centered_widget)
+        # Віртуальна клавіатура — картка під макетом; масштабується під ширину вікна
+        self.vkb_panel = VirtualKeyboardPanel(self.right_panel)
+        self.vkb_panel.view.bubble = self.tooltip
+        self.vkb_panel.keyClicked.connect(self.handle_vkb_key)
+        self.vkb_panel.caught.connect(self.set_vkb_combo)
+        self.vkb_panel.clearRequested.connect(self.clear_vkb_combo)
+        self.vkb_panel.closeRequested.connect(lambda: self.set_vkb_visible(False))
+        self.vkb_panel.hide()
 
         self.vkb_anim = QVariantAnimation(self)
-        self.vkb_anim.setDuration(400)
+        self.vkb_anim.setDuration(260)
         self.vkb_anim.setEasingCurve(QEasingCurve.Type.OutCubic)
-        self.vkb_anim.valueChanged.connect(self.set_vkb_height)
+        self.vkb_anim.valueChanged.connect(self._set_vkb_progress)
+
+        # Редактор макросу — окрема сторінка поверх макета
+        self.macro_editor = MacroEditorPanel(self, self.right_panel)
+        self.macro_editor.closed.connect(self._on_macro_editor_closed)
 
         main_layout.addWidget(self.left_panel)
         main_layout.addWidget(self.right_panel)
 
         if hasattr(self, 'pad_frame'): self.pad_frame.lower()
-        if hasattr(self, 'macro_editor'): self.macro_editor.raise_()
         if hasattr(self, 'multi_editor'): self.multi_editor.raise_()
-        if hasattr(self, 'vkb_container'): self.vkb_container.raise_()
+        if hasattr(self, 'vkb_panel'): self.vkb_panel.raise_()
         if hasattr(self, 'profiles_scroll'): self.profiles_scroll.raise_()
 
         self.btn_update = QPushButton("Оновити ПЗ", self.right_panel)
@@ -1828,9 +1785,8 @@ class MacroPadPro(QMainWindow):
         dialog = SettingsDialog(self)
         dialog.exec()
 
-    def set_vkb_height(self, val):
-        self.vkb_container.setMinimumHeight(val)
-        self.vkb_container.setMaximumHeight(val)
+    def _set_vkb_progress(self, val):
+        self._vkb_progress = float(val)
         self.update_dynamic_layout()
 
     def create_scroll_tab(self):
@@ -2169,74 +2125,77 @@ class MacroPadPro(QMainWindow):
 
         # ============================== Макроси
         ma = self.create_scroll_tab()
-        g = self.new_group(ma, "Новий макрос")
-        self.inp_macro_name = QLineEdit()
-        self.inp_macro_name.setPlaceholderText("Назва макросу...")
-        self.inp_macro_name.returnPressed.connect(self.create_new_macro)
-        g.addWidget(self.inp_macro_name)
-        h_mac = QHBoxLayout()
-        self.combo_macro_type = AnimatedComboBox()
-        self.combo_macro_type.addItems(list(MACRO_MODE_LABELS.values()))
-        self.combo_macro_type.setToolTip("Один раз — на кожне натискання; Повторювати — поки кнопку тримаєте; "
-                                         "Увімк / вимк — перше натискання запускає повтор, друге зупиняє")
-        h_mac.addWidget(self.combo_macro_type, stretch=1)
-        btn_create_mac = QPushButton("Створити")
-        btn_create_mac.setCursor(QCursor(Qt.CursorShape.PointingHandCursor))
-        btn_create_mac.clicked.connect(self.create_new_macro)
-        h_mac.addWidget(btn_create_mac)
-        g.addLayout(h_mac)
+        self.btn_new_macro = QPushButton("Створити макрос")
+        self.btn_new_macro.setObjectName("newMacroBtn")
+        self.btn_new_macro.setIcon(icons.icon("plus", ACCENT))
+        self.btn_new_macro.setIconSize(QSize(18, 18))
+        self.btn_new_macro.setFixedHeight(46)
+        self.btn_new_macro.setCursor(QCursor(Qt.CursorShape.PointingHandCursor))
+        self.btn_new_macro.setToolTip("Новий макрос відкриється в редакторі: запишіть дії або додайте кроки вручну")
+        self.btn_new_macro.clicked.connect(lambda: self.create_new_macro())
+        ma.addWidget(self.btn_new_macro)
 
         g = self.new_group(ma, "Мої макроси")
         self.macros_widget = QWidget()
         self.macros_layout = QVBoxLayout(self.macros_widget)
         self.macros_layout.setContentsMargins(0, 0, 0, 0)
+        self.macros_layout.setSpacing(6)
         g.addWidget(self.macros_widget)
+        self.lbl_macros_note = QLabel()
+        self.lbl_macros_note.setObjectName("groupNote")
+        self.lbl_macros_note.setWordWrap(True)
+        g.addWidget(self.lbl_macros_note)
         self.update_macros_list()
 
+    def vkb_visible(self):
+        """Клавіатуру показано (або вона саме з'являється)."""
+        if self.vkb_anim.state() == QVariantAnimation.State.Running:
+            return float(self.vkb_anim.endValue()) > 0.5
+        return self._vkb_progress > 0.5
+
     def set_vkb_visible(self, visible):
-        if visible and self.vkb_container.maximumHeight() == 0:
-            self.vkb_anim.setStartValue(0)
-            self.vkb_anim.setEndValue(360)
-            self.vkb_anim.start()
+        if visible == self.vkb_visible():
+            return
+        if visible and self.macro_editor.isVisible():
+            self.macro_editor.close_editor()
+        self.vkb_anim.stop()
+        self.vkb_anim.setStartValue(self._vkb_progress)
+        self.vkb_anim.setEndValue(1.0 if visible else 0.0)
+        self.vkb_anim.start()
+        if visible:
             self.btn_vkb.setText("СХОВАТИ КЛАВІАТУРУ")
             self.btn_vkb.setStyleSheet("background-color: #1a1a1a; border: 1px solid #444;")
-        elif not visible and self.vkb_container.maximumHeight() > 0:
-            self.vkb_anim.setStartValue(self.vkb_container.maximumHeight())
-            self.vkb_anim.setEndValue(0)
-            self.vkb_anim.start()
+        else:
             self.btn_vkb.setText("ВІРТУАЛЬНА КЛАВІАТУРА")
             self.btn_vkb.setStyleSheet(f"background-color: {BG_HOVER}; border: 1px solid {ACCENT};")
+            self.vkb_panel.catcher.cancel()
             self.clear_vkb_combo()
 
     def toggle_vkb(self):
-        self.set_vkb_visible(self.vkb_container.maximumHeight() == 0)
+        self.set_vkb_visible(not self.vkb_visible())
 
     def handle_vkb_key(self, key_id):
-        if self.listening_action:
-            self.listening_action.key_caught_sig.emit(key_id)
-            return
-
-        if key_id in self.active_vkb_keys:
-            self.active_vkb_keys.remove(key_id)
+        keys = list(self.active_vkb_keys)
+        if key_id in keys:
+            keys.remove(key_id)
         else:
-            self.active_vkb_keys.append(key_id)
+            keys.append(key_id)
+        self.set_vkb_combo(keys)
 
-        self.vkb.update_keys(self.active_vkb_keys)
-
+    def set_vkb_combo(self, keys):
+        """Комбінація з віртуальної (або фізичної) клавіатури -> дія «HOTKEY:…» для призначення."""
+        from utils import order_hotkey_tokens
+        self.active_vkb_keys = order_hotkey_tokens(list(dict.fromkeys(keys)))   # Ctrl/Shift/Alt/Win — першими
+        self.vkb_panel.set_keys(self.active_vkb_keys)
         if self.active_vkb_keys:
-            from utils import order_hotkey_tokens
-            keys = order_hotkey_tokens(self.active_vkb_keys)     # Ctrl/Shift/Alt/Win — першими
-            display_str = " + ".join([k.replace("left ", "").replace("right ", "").replace("num ", "Num ").upper() for k in keys])
-            hotkey_str = "+".join([k.replace("left ", "").replace("right ", "") for k in keys])
-            self.lbl_vkb_combo.setText(f"Ваша комбінація: [ {display_str} ]")
-            self.stage_action(f"Комбінація: {display_str}", f"HOTKEY:{hotkey_str}")
+            self.stage_action(f"Комбінація: {combo_label(self.active_vkb_keys)}",
+                              "HOTKEY:" + "+".join(self.active_vkb_keys))
         else:
             self.clear_vkb_combo()
 
     def clear_vkb_combo(self):
-        self.active_vkb_keys.clear()
-        self.vkb.update_keys(self.active_vkb_keys)
-        self.lbl_vkb_combo.setText("Ваша комбінація: [ Порожньо ]")
+        self.active_vkb_keys = []
+        self.vkb_panel.set_keys([])
         if self.staged_val and self.staged_val.startswith("HOTKEY:"):
             self.staged_val = None
             self.staged_name = None
@@ -2522,7 +2481,7 @@ class MacroPadPro(QMainWindow):
             self.multi_layout.addLayout(row)
 
     def edit_multi_group(self, name):
-        self.macro_editor.hide_editor()
+        self.macro_editor.close_editor()
         self.set_vkb_visible(False)
         self.multi_editor.load(name)
 
@@ -2542,81 +2501,134 @@ class MacroPadPro(QMainWindow):
             if hasattr(self, 'multi_editor') and self.multi_editor.current_group == name:
                 self.multi_editor.hide_editor()
 
-    def create_new_macro(self):
-        name = self.inp_macro_name.text().strip()
-        if not name:
-            self.inp_macro_name.setStyleSheet(f"border: 1px solid {BTN_DANGER};")
-            QTimer.singleShot(1000, lambda: self.inp_macro_name.setStyleSheet(f"background-color: {BG_MAIN}; border: 1px solid #333; color: {TEXT_MAIN}; border-radius: 5px; padding: 8px;"))
+    def unique_macro_name(self, base="Макрос"):
+        names = set(self.config.get("MACROS", {}))
+        if base not in names and base != "Макрос":
+            return base
+        n = 1
+        while f"{base} {n}" in names:
+            n += 1
+        return f"{base} {n}"
+
+    def create_new_macro(self, name=None, mode="One Shot", open_editor=True):
+        """Новий порожній макрос; одразу відкривається редактор з виділеною назвою —
+        можна просто почати друкувати свою."""
+        name = (name or "").strip() or self.unique_macro_name()
+        if name in self.config.setdefault("MACROS", {}):
+            name = self.unique_macro_name(name)
+        self.config["MACROS"][name] = json.dumps({"mode": mode, "cycle_delay": 100, "events": []})
+        self.save_config()
+        self.update_macros_list()
+        if open_editor:
+            self.open_macro_editor(name)
+            self.macro_editor.inp_name.setFocus()
+            self.macro_editor.inp_name.selectAll()
+        return name
+
+    def open_macro_editor(self, name):
+        if name not in self.config.get("MACROS", {}):
             return
-
-        t_id = MACRO_MODE_KEYS[max(0, self.combo_macro_type.currentIndex())]
-
-        if name not in self.config["MACROS"]:
-            self.config["MACROS"][name] = json.dumps({"mode": t_id, "events": []})
-            self.save_config()
-
-        self.inp_macro_name.clear()
+        if hasattr(self, 'multi_editor'):
+            self.multi_editor.hide_editor()
+        self.set_vkb_visible(False)
+        self.macro_editor.open(name)
+        self.update_dynamic_layout()
         self.update_macros_list()
 
-        target_val = f"MACRO:{name}"
-        for i in range(self.macros_layout.count()):
-            lay = self.macros_layout.itemAt(i)
-            if lay and lay.layout():
-                btn = lay.layout().itemAt(0).widget()
-                if btn and getattr(btn, 'val', None) == target_val:
-                    btn.click()
-                    break
+    def _on_macro_editor_closed(self, name="", done=False):
+        self.update_macros_list()
+        self.update_dynamic_layout()
+        # «Готово» — макрос одразу вибрано: лишилось клацнути кнопку макета й «Призначити»
+        if done and name in self.config.get("MACROS", {}):
+            val = f"MACRO:{name}"
+            btn = next((b for b in self.all_action_btns if getattr(b, "val", None) == val), None)
+            self.stage_action(f"Макрос: {name}", val, btn)
+
+    def rename_macro(self, old, new):
+        """Перейменування з оновленням усіх кнопок і режимів крутилок, де він призначений.
+        -> (успіх, пояснення помилки)."""
+        new = (new or "").strip()
+        macros = self.config.get("MACROS", {})
+        if old not in macros:
+            return False, ""
+        if not new:
+            return False, "Назва не може бути порожньою"
+        if new == old:
+            return True, ""
+        if new in macros:
+            return False, f"Макрос «{new}» уже є — виберіть іншу назву"
+        self.config["MACROS"] = {(new if k == old else k): v for k, v in macros.items()}
+        self.replace_action_refs(f"MACRO:{old}", f"MACRO:{new}")
+        if self.staged_val == f"MACRO:{old}":
+            self.staged_val = f"MACRO:{new}"
+            self.staged_name = f"Макрос: {new}"
+        self.save_config()
+        self.update_macros_list()
+        self.update_assign_ui()
+        for btn in self.ui_pad_btns.values():
+            btn.update()
+        if self.count_assignments(f"MACRO:{new}"):
+            self.sync_hardware_bindings(save_eeprom=True)
+        return True, ""
+
+    def replace_action_refs(self, old_val, new_val):
+        for prof in self.config.get("PROFILES", []):
+            actions = prof.get("actions", {})
+            for k, v in list(actions.items()):
+                if isinstance(v, dict):
+                    for slot in ("tap", "dtap", "hold"):
+                        if v.get(slot) == old_val:
+                            v[slot] = new_val
+                elif v == old_val:
+                    actions[k] = new_val
+            for ek, mlist in (prof.get("enc_modes") or {}).items():
+                prof["enc_modes"][ek] = [new_val if m == old_val else m for m in mlist]
+
+    def duplicate_macro(self, name):
+        raw = self.config.get("MACROS", {}).get(name)
+        if raw is None:
+            return None
+        new = self.unique_macro_name(f"{name} (копія)")
+        self.config["MACROS"][new] = raw
+        self.save_config()
+        self.open_macro_editor(new)
+        return new
 
     def update_macros_list(self):
         from widgets import DraggableActionButton
+        if not hasattr(self, 'macros_layout'):
+            return
         self.clear_layout(self.macros_layout)
-        for m_name, m_json in self.config.get("MACROS", {}).items():
-            m_type = "One Shot"
-            cycle_delay = 100
-            try:
-                data = json.loads(m_json) if isinstance(m_json, str) else m_json
-                if isinstance(data, dict):
-                    m_type = data.get("mode", "One Shot")
-                    cycle_delay = data.get("cycle_delay", 100)
-            except Exception:
-                pass
+        macros = self.config.get("MACROS", {})
+        editing = self.macro_editor.name if getattr(self, 'macro_editor', None) is not None and \
+            self.macro_editor.isVisible() else None
+        for m_name, m_json in macros.items():
+            data = load_macro(m_json)
+            mode_label = MACRO_MODE_LABELS.get(data["mode"], data["mode"])
+            n = action_count(data["events"])
+            val = f"MACRO:{m_name}"
 
             row = QHBoxLayout()
-
-            b = DraggableActionButton(f"{m_name}  ·  {MACRO_MODE_LABELS.get(m_type, m_type)}", f"MACRO:{m_name}", self)
-            b.clicked.connect(lambda checked, t=f"Макрос: {m_name}", v=f"MACRO:{m_name}", btn=b: self.stage_action(t, v, btn))
+            row.setSpacing(6)
+            b = DraggableActionButton(f"{m_name}  ·  {mode_label}", val, self)
+            b.setToolTip("")
+            b.clicked.connect(lambda checked, t=f"Макрос: {m_name}", v=val, btn=b: self.stage_action(t, v, btn))
+            if self.staged_val == val:
+                b.setProperty("staged", "true")
+            b.mouseDoubleClickEvent = lambda e, nm=m_name: self.open_macro_editor(nm)
             row.addWidget(b, stretch=1)
             self.all_action_btns.append(b)
 
-            if m_type in ["Toggle", "Repeat while held"]:
-                inp_delay = QLineEdit(str(cycle_delay))
-                inp_delay.setFixedSize(50, 40)
-                inp_delay.setAlignment(Qt.AlignmentFlag.AlignCenter)
-                inp_delay.setStyleSheet(f"QLineEdit {{ background: #111; color: #fff; border: 1px solid #444; border-radius: 4px; font-size: 12px; }} QLineEdit:focus {{ border: 1px solid {ACCENT}; }}")
-                inp_delay.setToolTip("Затримка між циклами в мілісекундах")
-
-                def make_update_func(name, widget):
-                    def _update():
-                        try:
-                            v = int(widget.text())
-                        except Exception:
-                            v = 100
-                        if v <= 0:
-                            v = 1
-                        widget.setText(str(v))
-                        raw = self.config.get("MACROS", {}).get(name, "{}")
-                        try:
-                            cur_data = json.loads(raw) if isinstance(raw, str) else raw
-                        except Exception:
-                            cur_data = {}
-                        if isinstance(cur_data, dict):
-                            cur_data["cycle_delay"] = v
-                            self.config["MACROS"][name] = json.dumps(cur_data)
-                            self.save_config()
-                    return _update
-
-                inp_delay.editingFinished.connect(make_update_func(m_name, inp_delay))
-                row.addWidget(inp_delay)
+            ed = QPushButton("")
+            ed.setObjectName("macroEditBtn")
+            ed.setIcon(icons.icon("rename", ACCENT if editing == m_name else ICON_MUTED, active=ICON_COLOR))
+            ed.setIconSize(QSize(17, 17))
+            ed.setFixedSize(40, 40)
+            ed.setCursor(QCursor(Qt.CursorShape.PointingHandCursor))
+            ed.setToolTip(f"Редагувати: {plural_steps(n)}" if n else "Редагувати (макрос ще порожній)")
+            ed.setProperty("editing", "true" if editing == m_name else "false")
+            ed.clicked.connect(lambda checked, nm=m_name: self.open_macro_editor(nm))
+            row.addWidget(ed)
 
             del_b = QPushButton("")
             del_b.setIcon(icons.icon("trash", ICON_MUTED))
@@ -2626,19 +2638,29 @@ class MacroPadPro(QMainWindow):
             del_b.setFixedSize(40, 40)
             del_b.setCursor(QCursor(Qt.CursorShape.PointingHandCursor))
             del_b.setStyleSheet(f"QPushButton {{ background: transparent; border: 1px solid #333; border-radius: 5px; }} QPushButton:hover {{ background: rgba(255, 51, 102, 0.2); border: 1px solid {BTN_DANGER}; }}")
-            del_b.clicked.connect(lambda checked, v=f"MACRO:{m_name}": self.ask_delete_macro(v))
+            del_b.clicked.connect(lambda checked, v=val: self.ask_delete_macro(v))
             row.addWidget(del_b)
-
             self.macros_layout.addLayout(row)
+
+        if hasattr(self, 'lbl_macros_note'):
+            if macros:
+                self.lbl_macros_note.setText("Клік по макросу — вибрати, щоб призначити на кнопку. "
+                                             "Подвійний клік або олівець — відкрити редактор.")
+            else:
+                self.lbl_macros_note.setText("Макрос — це послідовність натискань клавіш, кліків, пауз і тексту, "
+                                             "яку виконує одна кнопка. Створіть перший — його можна просто записати.")
 
     def delete_macro(self, val):
         m_name = val.split(":", 1)[1]
         if m_name in self.config["MACROS"]:
+            if self.macro_editor.name == m_name:
+                self.macro_editor.close_editor()
             del self.config["MACROS"][m_name]
+            if self.staged_val == val:
+                self.deselect_action()
             self.clean_dead_links(val)
             self.save_config()
             self.update_macros_list()
-            self.macro_editor.hide_editor()
 
     def switch_tab(self, name):
         for t, b in self.tab_btns.items():
@@ -2718,13 +2740,9 @@ class MacroPadPro(QMainWindow):
             except RuntimeError:
                 pass
 
-        if val.startswith("MACRO:"):
-            if hasattr(self, 'multi_editor'):
-                self.multi_editor.hide_editor()
-            self.macro_editor.load(val.split(":", 1)[1])
-            self.set_vkb_visible(True)
-        else:
-            self.macro_editor.hide_editor()
+        # Щоб призначити дію, потрібен макет — редактор макросу (поверх нього) закриваємо
+        if self.macro_editor.isVisible():
+            self.macro_editor.close_editor()
 
         self.update_assign_ui()
 

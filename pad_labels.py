@@ -45,12 +45,13 @@ def icon_name(act):
 
 
 def _pretty_combo(combo):
+    from keyboard_view import key_label
     parts = []
     for k in combo.split("+"):
         k = k.strip()
         if not k:
             continue
-        parts.append(k.upper() if len(k) == 1 else k[:1].upper() + k[1:])
+        parts.append(key_label(k, chip=True))
     joined = "+".join(parts)
     # довгі комбінації — з пробілами, щоб переносились на другий рядок
     return (" + ".join(parts) if len(joined) > 10 else joined) or combo
@@ -72,7 +73,8 @@ def caption(act, get_fname, launch_label=None, profile_name=None):
         return f"→ {name}" if "GOTO" in act else name      # тимчасовий — іконка «шари», пояснення в підказці
     if kind == "HOTKEY":
         name = get_fname(act)
-        return name if name != value.upper() else _pretty_combo(value)
+        from keyboard_view import combo_label
+        return name if name not in (value.upper(), combo_label(value)) else _pretty_combo(value)
     if kind == "EXT":
         name = get_fname(act)
         return name.replace("Ютуб: ", "").replace("с)", " с)").replace("(", "").replace(")", "")

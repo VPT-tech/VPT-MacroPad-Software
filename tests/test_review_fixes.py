@@ -72,7 +72,8 @@ def test_virtual_keyboard_click_order_does_not_matter(window):
     window.handle_vkb_key("s")
     window.handle_vkb_key("ctrl")
     assert window.staged_val == "HOTKEY:ctrl+s"
-    assert "CTRL + S" in window.lbl_vkb_combo.text()
+    assert window.vkb_panel.chips.keys() == ["ctrl", "s"]
+    assert window.staged_name == "Комбінація: Ctrl + S"
 
 
 def test_broken_config_file_does_not_block_startup(qapp, monkeypatch, fresh_config):

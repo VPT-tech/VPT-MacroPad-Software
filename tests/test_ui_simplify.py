@@ -52,7 +52,7 @@ def _menu_returns(monkeypatch, text_part):
 def test_library_is_grouped_into_blocks(window):
     for title in ("Профілі", "Крутилка", "Windows", "Звук і плеєр", "youtube", "Гучність окремих програм",
                   "Гарячі клавіші", "Швидке введення тексту", "Програми та сайти", "Мульти-запуск (групи)",
-                  "Новий макрос", "Мої макроси"):
+                  "Мої макроси"):
         assert title in window.action_groups, title
 
 
@@ -80,7 +80,7 @@ def test_dial_actions_are_marked(window):
 
 def test_shortcut_is_shown_in_hint_not_in_name(window):
     b = _btn(window, "HOTKEY:ctrl+c")
-    assert b.text() == "Копіювати" and "CTRL+C" in b.vpt_hint()
+    assert b.text() == "Копіювати" and "CTRL+C" in b.vpt_hint().upper()
     assert "Win+L" in _btn(window, "SYS:LOCK").vpt_hint()
 
 
@@ -186,9 +186,8 @@ def test_plus_menu_offers_import(window, monkeypatch):
 
 
 def test_macro_modes_in_ukrainian(window):
-    window.inp_macro_name.setText("Тест")
-    window.combo_macro_type.setCurrentIndex(1)
-    window.create_new_macro()
+    window.create_new_macro("Тест")
+    window.macro_editor.set_mode("Repeat while held")
     data = json.loads(window.config["MACROS"]["Тест"])
     assert data["mode"] == "Repeat while held"                 # у конфігу й прошивці — як було
     assert any("Повторювати, поки тримаю" in b.text() for b in window.all_action_btns

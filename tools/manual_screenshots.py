@@ -165,6 +165,13 @@ def main():
         {"action": "URL:https://mail.google.com", "delay": 0.5},
         {"action": "URL:https://calendar.google.com", "delay": 1.0},
         {"action": "APP:TelegramDesktop!App", "delay": 0.5}]
+    w.config["MACROS"]["Відповідь на лист"] = json.dumps({"mode": "One Shot", "events": [
+        {"type": "hotkey", "val": "ctrl+a"}, {"type": "delay", "val": 80, "unit": "мс"},
+        {"type": "hotkey", "val": "ctrl+c"}, {"type": "delay", "val": 250, "unit": "мс"},
+        {"type": "tap", "val": "mouse_left"}, {"type": "text", "val": "Добрий день!\nДякую за лист."},
+        {"type": "delay", "val": 500, "unit": "мс"}, {"type": "press", "val": "shift"},
+        {"type": "tap", "val": "page down"}, {"type": "release", "val": "shift"},
+        {"type": "hotkey", "val": "ctrl+v"}, {"type": "tap", "val": "enter"}]})
     w.config["MACROS"]["Копіювати і вставити"] = json.dumps({"mode": "One Shot", "events": [
         {"type": "hotkey", "val": "ctrl+c"}, {"type": "delay", "val": 150, "unit": "мс"},
         {"type": "tap", "val": "end"}, {"type": "delay", "val": 50, "unit": "мс"},
@@ -282,34 +289,48 @@ def main():
     yt.set_expanded(False)
     pump(80)
 
-    # 9. Віртуальна клавіатура
+    # 9. Віртуальна клавіатура — повна (звичайне вікно) і на дві сторінки (мінімальне вікно)
     w.switch_tab("Клавіатура")
-    w.resize(1640, 900)            # клавіатура широка — на ширшому вікні видно її повністю
+    w.resize(1200, 750)
     pump(200)
     w.toggle_vkb()
     pump(700)
     for k in ("ctrl", "shift", "s"):
-        try:
-            w.handle_vkb_key(k)
-        except Exception:
-            pass
+        w.handle_vkb_key(k)
     pump(150)
-    save(crop(grab_window(w), widget_rect(w, w.vkb_container, 6)), "virtual_keyboard")
+    save(crop(grab_window(w), widget_rect(w, w.vkb_panel, 6)), "virtual_keyboard")
+    w.resize(1000, 650)
+    pump(500)
+    save(crop(grab_window(w), widget_rect(w, w.vkb_panel, 6)), "virtual_keyboard_compact")
     w.toggle_vkb()
     pump(700)
     w.resize(1200, 750)
     pump(300)
     rp = widget_rect(w, w.right_panel)
 
-    # 10. Редактор макросу
+    # 10. Редактор макросу і крок «Клавіші»
     w.switch_tab("Макроси")
     pump(100)
-    mb = next(b for b in w.all_action_btns if b.val == "MACRO:Копіювати і вставити")
-    mb.click()
-    pump(600)
-    save(crop(grab_window(w), widget_rect(w, w.macro_editor, 10)), "macro_editor")
-    w.deselect_action()
+    w.resize(1200, 640)            # нижче вікно — у списку кроків без порожнього низу
+    w.open_macro_editor("Відповідь на лист")
     pump(500)
+    rp = widget_rect(w, w.right_panel)
+    ed = w.macro_editor
+    ed.list.item(2).setSelected(True)
+    pump(100)
+    save(crop(grab_window(w), rp.adjusted(0, 0, 0, 0)), "macro_editor")
+    from macro_editor import KeyStepDialog
+    dlg = KeyStepDialog(ed, ["ctrl", "shift", "s"])
+    dlg.resize(860, 470)
+    dlg.show()
+    pump(400)
+    save(dlg.grab(), "macro_keys")
+    dlg.reject()
+    ed.close_editor()
+    w.deselect_action()
+    w.resize(1200, 750)
+    pump(300)
+    rp = widget_rect(w, w.right_panel)
 
     # 11. Редактор групи мульти-запуску
     w.switch_tab("Запуск")

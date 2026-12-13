@@ -463,6 +463,12 @@ QPushButton#stepBtn {{ border: 1px solid #2c2c2c; border-radius: 5px; padding: 0
                        color: {TEXT_SUB}; background: transparent; }}
 QPushButton#stepBtn:checked {{ border: 1px solid {ACCENT}; color: {ACCENT}; background: rgba(0, 229, 255, 0.10); }}
 QPushButton#stepBtn:hover {{ border: 1px solid #555; }}
+QPushButton#newMacroBtn {{ background-color: #0e1b1d; border: 1px dashed rgba(0, 229, 255, 0.55);
+                           color: {ACCENT}; font-size: 14px; border-radius: 8px; }}
+QPushButton#newMacroBtn:hover {{ background-color: #10292d; border: 1px solid {ACCENT}; }}
+QPushButton#macroEditBtn {{ background: transparent; border: 1px solid #333; border-radius: 5px; padding: 0px; }}
+QPushButton#macroEditBtn:hover {{ background-color: {BG_HOVER}; border: 1px solid {ACCENT}; }}
+QPushButton#macroEditBtn[editing="true"] {{ background-color: rgba(0, 229, 255, 0.10); border: 1px solid {ACCENT}; }}
 
 QComboBox {{ background-color: #1a1a1a; border: 1px solid #444; color: #ffffff; border-radius: 5px; padding: 8px; font-size: 14px; }}
 QComboBox:hover {{ border: 1px solid #666; }}

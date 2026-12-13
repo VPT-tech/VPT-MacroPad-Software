@@ -398,6 +398,23 @@ def works_without_app(act, macros_cfg=None):
     return spec not in ("SERIAL", "NONE")
 
 
+def _macro_preview(raw):
+    """Перші кроки макросу одним рядком: «Ctrl + A → Ctrl + C → Ввести текст …»."""
+    try:
+        import macro_editor
+        data = macro_editor.load_macro(raw or "{}")
+    except Exception:
+        return ACTION_HINTS["MACRO:"]
+    steps = [e for e in data["events"] if e.get("type") != "delay"]
+    if not steps:
+        return "Макрос поки порожній — відкрийте редактор (олівець), щоб записати дії."
+    parts = [html.escape(macro_editor.describe_step(e)) for e in steps[:4]]
+    more = f" … (ще {len(steps) - 4})" if len(steps) > 4 else ""
+    mode = {"One Shot": "один раз", "Repeat while held": "повторюється, поки тримаєте",
+            "Toggle": "повтор вмикається й вимикається натисканням"}.get(data["mode"], "")
+    return f"{' → '.join(parts)}{more}<br>Режим: {mode}."
+
+
 def availability_line(act, macros_cfg=None):
     if works_without_app(act, macros_cfg):
         return f"{dot(OK_COLOR)} Працює і без програми — зберігається в пам'яті макропада"
@@ -410,6 +427,8 @@ def action_hint(act, title="", macros_cfg=None):
         return ""
     footer = "Клік — вибрати · можна перетягнути на кнопку макета"
     lines = [_hint_for(act)]
+    if act.startswith("MACRO:") and macros_cfg is not None:
+        lines = [_macro_preview(macros_cfg.get(act.split(":", 1)[1]))]
     if act.startswith("ENC:") and act != "ENC:MODE_TOGGLE":
         lines.append("Дія для обертання — ставиться в центр крутилки")
     lines.append(availability_line(act, macros_cfg))
