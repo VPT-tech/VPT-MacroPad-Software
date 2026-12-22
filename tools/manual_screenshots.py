@@ -1,11 +1,12 @@
-"""Знімки екрана для інструкції користувача (docs/manual/img/*.png).
+"""Знімки екрана для інструкції користувача: docs/manual/img (українська) та img_en (англійська).
 
 Запускає справжнє вікно програми без показу на екрані (Qt offscreen, масштаб 2× для чіткого
 друку), зі стандартними профілями в тимчасовій теці, проводить його через потрібні стани
 і зберігає кадри з номерними позначками. Windows-модулі (звук, клавіатура) підміняються
 заглушками з тестів, тож скрипт працює і в Linux.
 
-Запуск з кореня репозиторію:   python tools/manual_screenshots.py
+Запуск з кореня репозиторію:   python tools/manual_screenshots.py              (українські)
+                                python tools/manual_screenshots.py --lang en    (англійські)
 Потім PDF:                      node tools/build_manual.cjs
 """
 import json
@@ -15,7 +16,15 @@ import tempfile
 import time
 
 ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), ".."))
-OUT = os.path.join(ROOT, "docs", "manual", "img")
+LANG = "en" if "en" in sys.argv[1:] else "uk"
+OUT = os.path.join(ROOT, "docs", "manual", "img_en" if LANG == "en" else "img")
+os.environ["VPT_PAD_LANG"] = LANG
+
+
+def L(uk, en):
+    """Демонстраційні дані й підписи мовою інструкції."""
+    return en if LANG == "en" else uk
+
 
 # Віртуальний екран 1920×1080 логічних пікселів з масштабом 2× — до створення QApplication
 _screen_cfg = os.path.join(tempfile.mkdtemp(prefix="vpt_manual_"), "screen.json")
@@ -45,7 +54,6 @@ updater.get_latest_release_data = lambda: {}
 import main_window  # noqa: E402
 
 ACCENT = QColor("#00e5ff")
-CONNECTED = "<font color='#00ff66'>●</font> Підключено"
 
 
 def pump(ms=120):
@@ -143,7 +151,8 @@ def grab_popup_after(delay_ms, opener, w, crop_rect=None, extra_draw=None):
 
 
 def set_connected(w):
-    w.lbl_status.setText(CONNECTED)
+    w._link_state = "connected"
+    w._apply_link_state()
 
 
 # ------------------------------------------------------------------ сцени
@@ -154,29 +163,29 @@ def main():
     w.show()
     pump(600)
     # демонстраційні дані: тексти, посилання, група, макроси
-    w.add_recent("TEXT", "З повагою, Олена")
+    w.add_recent("TEXT", L("З повагою, Олена", "Best regards, Olena"))
     w.add_recent("URL", "https://youtube.com")
     for app_id, name in (("SpotifyAB.SpotifyMusic_zpdnekdrzrea0!Spotify", "Spotify"),
                          ("com.squirrel.AnthropicClaude.claude", "Claude"),
                          ("TelegramDesktop!App", "Telegram")):
         w.config["LABELS"][f"APP:{app_id}"] = name
         w.add_recent("APP", app_id)
-    w.config["MULTI_LAUNCH"]["Робочий ранок"] = [
+    w.config["MULTI_LAUNCH"][L("Робочий ранок", "Work morning")] = [
         {"action": "URL:https://mail.google.com", "delay": 0.5},
         {"action": "URL:https://calendar.google.com", "delay": 1.0},
         {"action": "APP:TelegramDesktop!App", "delay": 0.5}]
-    w.config["MACROS"]["Відповідь на лист"] = json.dumps({"mode": "One Shot", "events": [
+    w.config["MACROS"][L("Відповідь на лист", "Email reply")] = json.dumps({"mode": "One Shot", "events": [
         {"type": "hotkey", "val": "ctrl+a"}, {"type": "delay", "val": 80, "unit": "мс"},
         {"type": "hotkey", "val": "ctrl+c"}, {"type": "delay", "val": 250, "unit": "мс"},
-        {"type": "tap", "val": "mouse_left"}, {"type": "text", "val": "Добрий день!\nДякую за лист."},
+        {"type": "tap", "val": "mouse_left"}, {"type": "text", "val": L("Добрий день!\nДякую за лист.", "Hello!\nThank you for your email.")},
         {"type": "delay", "val": 500, "unit": "мс"}, {"type": "press", "val": "shift"},
         {"type": "tap", "val": "page down"}, {"type": "release", "val": "shift"},
         {"type": "hotkey", "val": "ctrl+v"}, {"type": "tap", "val": "enter"}]})
-    w.config["MACROS"]["Копіювати і вставити"] = json.dumps({"mode": "One Shot", "events": [
+    w.config["MACROS"][L("Копіювати і вставити", "Copy and paste")] = json.dumps({"mode": "One Shot", "events": [
         {"type": "hotkey", "val": "ctrl+c"}, {"type": "delay", "val": 150, "unit": "мс"},
         {"type": "tap", "val": "end"}, {"type": "delay", "val": 50, "unit": "мс"},
         {"type": "hotkey", "val": "ctrl+v"}]})
-    w.config["MACROS"]["Автоклік"] = json.dumps({"mode": "Toggle", "cycle_delay": 100, "events": [
+    w.config["MACROS"][L("Автоклік", "Auto-clicker")] = json.dumps({"mode": "Toggle", "cycle_delay": 100, "events": [
         {"type": "tap", "val": "mouse_left"}]})
     w.update_multi_list()
     w.update_macros_list()
@@ -191,12 +200,11 @@ def main():
     tabs = [widget_rect(w, b) for b in w.tab_btns.values()]
     tabs_rect = tabs[0].united(tabs[-1])
     prof = widget_rect(w, w.ui_profiles[0])
-    st = widget_rect(w, w.lbl_status)
-    status_text_w = w.lbl_status.fontMetrics().horizontalAdvance("● Підключено")
+    st = widget_rect(w, w.lbl_status.dot)
     annotate(pm, markers=[
         (1, QPoint(widget_rect(w, w.btn_settings).center().x(), widget_rect(w, w.btn_settings).top() - 11)),
         (2, QPoint(widget_rect(w, w.btn_main_help).center().x(), widget_rect(w, w.btn_main_help).top() - 11)),
-        (3, QPoint(st.right() - status_text_w - 20, st.center().y())),
+        (3, QPoint(st.left() - 20, st.center().y())),
         (4, QPoint(tabs_rect.right() + 12, tabs_rect.center().y())),
         (5, widget_rect(w, w.stacked).topRight() + QPoint(-18, 18)),
         (6, widget_rect(w, w.trigger_selector_widget).topRight() + QPoint(4, -6)),
@@ -273,8 +281,8 @@ def main():
 
     # 8. Вкладки бібліотеки дій — уміст вкладки повністю (групи-блоки), без порожнього низу
     tab_crop = QRect(0, tabs_rect.top() - 14, lp.width(), widget_rect(w, w.stacked).bottom() - tabs_rect.top() + 22)
-    for tab, name in (("Система", "tab_system"), ("Медіа", "tab_media"), ("Клавіатура", "tab_keyboard"),
-                      ("Запуск", "tab_launch"), ("Макроси", "tab_macros")):
+    for tab, name in (("system", "tab_system"), ("media", "tab_media"), ("keyboard", "tab_keyboard"),
+                      ("launch", "tab_launch"), ("macros", "tab_macros")):
         w.switch_tab(tab)
         pump(120)
         inner = w.stacked.currentWidget().widget()
@@ -285,7 +293,7 @@ def main():
     yt.set_expanded(True)
     pump(200)
     save(yt.grab(), "tab_media_youtube")
-    save(w.action_groups["Гучність окремих програм"].grab(), "tab_media_mixer")
+    save(w.action_groups["mixer"].grab(), "tab_media_mixer")
     yt.set_expanded(False)
     pump(80)
 
@@ -312,7 +320,7 @@ def main():
     w.switch_tab("macros")
     pump(100)
     w.resize(1200, 640)            # нижче вікно — у списку кроків без порожнього низу
-    w.open_macro_editor("Відповідь на лист")
+    w.open_macro_editor(L("Відповідь на лист", "Email reply"))
     pump(500)
     rp = widget_rect(w, w.right_panel)
     ed = w.macro_editor
@@ -335,7 +343,7 @@ def main():
     # 11. Редактор групи мульти-запуску
     w.switch_tab("launch")
     pump(100)
-    w.edit_multi_group("Робочий ранок")
+    w.edit_multi_group(L("Робочий ранок", "Work morning"))
     pump(600)
     save(crop(grab_window(w), QRect(rp.left() + 10, rp.top() + 10, 400, 320)), "multi_launch")
     w.multi_editor.hide_editor()
@@ -349,24 +357,24 @@ def main():
     pf = w.ui_profiles[0]
     pr = widget_rect(w, w.profiles_scroll)
     pm = grab_popup_after(400, lambda: pf.show_menu(pf.mapToGlobal(QPoint(0, 20))), w,
-                          QRect(pr.right() - 330, pr.top() - 20, 340, 440))
+                          QRect(pr.right() - 350, pr.top() - 20, 360, 440))
     save(pm, "profile_menu")
 
     # 13. Налаштування
     from widgets import SettingsDialog
-    SettingsDialog.check_autostart = lambda self: True     # планувальник завдань Windows тут недоступний
     w.device_connected, w.fw_version, w.hw_proto = True, "1.3.0", 3
     dlg = SettingsDialog(w)
     dlg.show()
-    pump(200)
+    pump(300)
+    dlg.cb_autostart.setChecked(True)          # планувальник завдань Windows тут недоступний
     save(dlg.grab(), "settings")
     dlg.close()
 
     # 14. OSD
-    w.osd.show_osd("volume", "Гучність системи", 0.62, icon_text="volume")
+    w.osd.show_osd("volume", L("Гучність системи", "System volume"), 0.62, icon_text="volume")
     pump(250)
     save(w.osd.grab(), "osd_volume")
-    w.osd.show_osd("profile", "Профіль: NumPad", icon_text="layers")
+    w.osd.show_osd("profile", L("Профіль: NumPad", "Profile: NumPad"), icon_text="layers")
     pump(250)
     save(w.osd.grab(), "osd_profile")
     w.osd.hide()
@@ -408,7 +416,7 @@ def app_picker_shot():
         os.makedirs(os.path.dirname(path), exist_ok=True)
         open(path, "wb").close()
     app_picker._store_cache["apps"] = [("Spotify", "SpotifyAB.SpotifyMusic_zpdnekdrzrea0!Spotify"),
-                                       ("Калькулятор", "Microsoft.WindowsCalculator_8wekyb3d8bbwe!App"),
+                                       (L("Калькулятор", "Calculator"), "Microsoft.WindowsCalculator_8wekyb3d8bbwe!App"),
                                        ("WhatsApp", "5319275A.WhatsAppDesktop_cv1g1gvanyjgm!App")]
 
     class _Icons(QFileIconProvider):          # у Linux немає іконок програм Windows — однакова «програма»
@@ -471,10 +479,14 @@ def encoder_zones(enc):
         p.drawText(QPointF(x2, ty + 16), sub)
 
     r = size / 2
-    callout((cx, cy - r * 0.78), (cx + 70, cy - r - 30), "Натискання", "верхня дуга: клік, 2× клік, утримання")
-    callout((cx - r * 0.72, cy + 4), (cx - r - 50, cy + 50), "Поворот ліворуч", "дія на кожен крок", align_right=True)
-    callout((cx + r * 0.72, cy + 4), (cx + r + 50, cy + 50), "Поворот праворуч", "дія на кожен крок")
-    callout((cx, cy), (cx - r - 50, cy - r + 10), "Крутилка (центр)", "гучність, прокрутка, Smart Dial", align_right=True)
+    callout((cx, cy - r * 0.78), (cx + 70, cy - r - 30), L("Натискання", "Press"),
+            L("верхня дуга: клік, 2× клік, утримання", "top arc: click, 2× click, hold"))
+    callout((cx - r * 0.72, cy + 4), (cx - r - 50, cy + 50), L("Поворот ліворуч", "Turn left"),
+            L("дія на кожен крок", "an action per step"), align_right=True)
+    callout((cx + r * 0.72, cy + 4), (cx + r + 50, cy + 50), L("Поворот праворуч", "Turn right"),
+            L("дія на кожен крок", "an action per step"))
+    callout((cx, cy), (cx - r - 50, cy - r + 10), L("Обертання (центр)", "Rotation (center)"),
+            L("гучність, прокрутка, масштаб…", "volume, scroll, zoom…"), align_right=True)
     p.end()
     return pm
 

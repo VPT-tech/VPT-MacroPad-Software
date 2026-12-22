@@ -1649,7 +1649,9 @@ class MacroPadPro(QMainWindow):
 
     # ------------------------------------------------------------------ довідка
     def manual_path(self):
-        return os.path.join(ASSETS_DIR, "manual.pdf")
+        name = "manual.pdf" if i18n.language() == "uk" else f"manual_{i18n.language()}.pdf"
+        path = os.path.join(ASSETS_DIR, name)
+        return path if os.path.exists(path) else os.path.join(ASSETS_DIR, "manual.pdf")
 
     def open_manual(self):
         """Інструкція користувача (PDF) — у програмі для перегляду PDF за замовчуванням."""

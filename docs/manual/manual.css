@@ -1,0 +1,98 @@
+/* Спільні стилі інструкції: manual.html (українська) і manual_en.html (англійська) */
+/* Inter (OFL, fonts/OFL.txt) — TrueType-шрифти вбудовуються в PDF як звичайний текст */
+@font-face { font-family: "InterPDF"; font-weight: 400; font-style: normal; src: url("fonts/inter-latin-400-normal.woff2") format("woff2"); unicode-range: U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+2074,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD; }
+@font-face { font-family: "InterPDF"; font-weight: 400; font-style: normal; src: url("fonts/inter-cyrillic-400-normal.woff2") format("woff2"); unicode-range: U+0301,U+0400-045F,U+0490-0491,U+04B0-04B1,U+2116; }
+@font-face { font-family: "InterPDF"; font-weight: 500; font-style: normal; src: url("fonts/inter-latin-500-normal.woff2") format("woff2"); unicode-range: U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+2074,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD; }
+@font-face { font-family: "InterPDF"; font-weight: 500; font-style: normal; src: url("fonts/inter-cyrillic-500-normal.woff2") format("woff2"); unicode-range: U+0301,U+0400-045F,U+0490-0491,U+04B0-04B1,U+2116; }
+@font-face { font-family: "InterPDF"; font-weight: 600; font-style: normal; src: url("fonts/inter-latin-600-normal.woff2") format("woff2"); unicode-range: U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+2074,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD; }
+@font-face { font-family: "InterPDF"; font-weight: 600; font-style: normal; src: url("fonts/inter-cyrillic-600-normal.woff2") format("woff2"); unicode-range: U+0301,U+0400-045F,U+0490-0491,U+04B0-04B1,U+2116; }
+@font-face { font-family: "InterPDF"; font-weight: 700; font-style: normal; src: url("fonts/inter-latin-700-normal.woff2") format("woff2"); unicode-range: U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+2074,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD; }
+@font-face { font-family: "InterPDF"; font-weight: 700; font-style: normal; src: url("fonts/inter-cyrillic-700-normal.woff2") format("woff2"); unicode-range: U+0301,U+0400-045F,U+0490-0491,U+04B0-04B1,U+2116; }
+@font-face { font-family: "InterPDF"; font-weight: 800; font-style: normal; src: url("fonts/inter-latin-800-normal.woff2") format("woff2"); unicode-range: U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+2074,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD; }
+@font-face { font-family: "InterPDF"; font-weight: 800; font-style: normal; src: url("fonts/inter-cyrillic-800-normal.woff2") format("woff2"); unicode-range: U+0301,U+0400-045F,U+0490-0491,U+04B0-04B1,U+2116; }
+@page { size: A4; margin: 15mm 15mm 17mm 15mm; }
+:root {
+  --ink: #1b2026; --sub: #5b6672; --line: #dde3e8; --accent: #008ea3; --accent-bg: #e6f8fb;
+  --warn: #b86e00; --ok: #198754; --dark: #0b0d10;
+}
+* { box-sizing: border-box; }
+html { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+body { font-family: "InterPDF", "DejaVu Sans", sans-serif; font-size: 10.2pt; line-height: 1.5; color: var(--ink);
+       margin: 0; font-feature-settings: "cv11", "ss01"; }
+h1, h2, h3 { line-height: 1.2; color: #0d1115; }
+h2 { font-size: 19pt; margin: 0 0 10pt; padding-top: 2pt; break-after: avoid; position: relative; }
+h2 .n { color: var(--accent); margin-right: 8pt; }
+h3 { font-size: 12.5pt; margin: 14pt 0 5pt; break-after: avoid; position: relative; }
+p { margin: 0 0 7pt; }
+ul, ol { margin: 0 0 8pt; padding-left: 16pt; }
+li { margin-bottom: 3pt; }
+b, strong { font-weight: 650; }
+a { color: var(--accent); text-decoration: none; }
+.chapter { break-before: page; }
+.keep { break-inside: avoid; }
+.lead { font-size: 11pt; color: #2a323b; }
+.muted { color: var(--sub); }
+kbd { font-family: "InterPDF", "DejaVu Sans", sans-serif; font-size: 8.8pt; font-weight: 600; border: 1px solid #c6ced6; border-bottom-width: 2px;
+      border-radius: 4px; padding: 0 4px; background: #f6f8fa; white-space: nowrap; }
+.ui { font-weight: 650; }
+
+figure { margin: 8pt 0 12pt; break-inside: avoid; }
+figure img { display: block; max-width: 100%; border-radius: 7px; border: 1px solid #1d232a; }
+figure.plain img { border: none; border-radius: 0; }
+figure.center img { margin: 0 auto; }
+figcaption { font-size: 8.8pt; color: var(--sub); margin-top: 4pt; }
+.w100 { width: 100%; } .w80 { width: 80%; } .w70 { width: 70%; } .w60 { width: 60%; } .w50 { width: 50%; } .w45 { width: 45%; } .w40 { width: 40%; } .w35 { width: 35%; }
+.row { display: flex; gap: 14pt; align-items: flex-start; break-inside: avoid; }
+.row > * { flex: 1; min-width: 0; }
+.row.flow { break-inside: auto; }
+.row > figure { margin-top: 0; }
+.col-img { flex: 0 0 40%; }
+.col-img-s { flex: 0 0 32%; }
+
+.note, .tip, .warn { border-radius: 7px; padding: 7pt 10pt; margin: 8pt 0 10pt; break-inside: avoid; font-size: 9.6pt; }
+.tip { background: var(--accent-bg); border-left: 3px solid var(--accent); }
+.note { background: #f3f5f7; border-left: 3px solid #9aa6b2; }
+.warn { background: #fff5e6; border-left: 3px solid var(--warn); }
+.tip b:first-child, .note b:first-child, .warn b:first-child { margin-right: 4pt; }
+
+table { border-collapse: collapse; width: 100%; margin: 6pt 0 10pt; font-size: 9.4pt; break-inside: avoid; }
+th, td { text-align: left; vertical-align: top; padding: 4pt 6pt; border-bottom: 1px solid var(--line); }
+th { font-weight: 650; color: #39424c; background: #f3f6f8; }
+td.k { white-space: nowrap; font-weight: 600; }
+table.wrap td.k { white-space: normal; }
+.dot { display: inline-block; width: 8pt; height: 8pt; border-radius: 50%; vertical-align: -1pt; margin-right: 3pt; border: 1px solid #9aa6b2; }
+.d-tap { background: #fff; } .d-dtap { background: #ffaa00; border-color: #ffaa00; } .d-hold { background: #b366ff; border-color: #b366ff; }
+.d-ok { background: var(--ok); border-color: var(--ok); } .d-pc { background: #ffaa00; border-color: #ffaa00; }
+
+.legend { counter-reset: none; list-style: none; padding: 0; columns: 2; column-gap: 18pt; }
+.legend li { break-inside: avoid; padding-left: 22pt; position: relative; margin-bottom: 5pt; }
+.legend .m { position: absolute; left: 0; top: 0; width: 15pt; height: 15pt; border-radius: 50%; background: #00e5ff;
+             color: #041014; font-weight: 700; font-size: 8.5pt; text-align: center; line-height: 15pt; }
+.steps { list-style: none; padding: 0; counter-reset: st; }
+.steps > li { counter-increment: st; padding-left: 24pt; position: relative; margin-bottom: 6pt; }
+.steps > li::before { content: counter(st); position: absolute; left: 0; top: 0; width: 16pt; height: 16pt; border-radius: 50%;
+                      background: #00e5ff; color: #041014; font-weight: 700; font-size: 8.5pt; text-align: center; line-height: 16pt; }
+
+/* обкладинка */
+.cover { height: 263mm; display: flex; flex-direction: column; justify-content: space-between; }
+.cover .brand { font-size: 44pt; font-weight: 800; color: #00b8cf; letter-spacing: -0.5pt; margin: 30mm 0 2mm; }
+.cover .title { font-size: 22pt; font-weight: 600; margin: 0 0 4mm; }
+.cover .subtitle { font-size: 11.5pt; color: var(--sub); max-width: 130mm; }
+.cover img { width: 100%; border-radius: 10px; border: 1px solid #1d232a; }
+.cover .meta { font-size: 9pt; color: var(--sub); }
+
+/* зміст */
+.toc h2 { margin-bottom: 14pt; }
+.toc ol { list-style: none; padding: 0; margin: 0; }
+.toc li { margin: 0; }
+.toc a { display: flex; align-items: baseline; color: var(--ink); padding: 3.4pt 0; }
+.toc .t { font-weight: 600; }
+.toc .num { color: var(--accent); width: 20pt; font-weight: 700; }
+.toc .fill { flex: 1; border-bottom: 1px dotted #b8c2cc; margin: 0 6pt; transform: translateY(-3pt); }
+.toc .pg { min-width: 14pt; text-align: right; font-variant-numeric: tabular-nums; color: var(--sub); }
+.toc .sub a { padding: 1.6pt 0 1.6pt 20pt; font-size: 9.3pt; color: #36404a; }
+.toc .sub .t { font-weight: 500; }
+
+/* позначки для визначення сторінок (лише перший прохід збирання) */
+.pm { position: absolute; left: 0; top: 0; font-size: 1px; color: #fff; }
+body.final .pm { display: none; }

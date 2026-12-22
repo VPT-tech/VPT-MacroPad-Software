@@ -497,7 +497,8 @@ QScrollBar::add-line:horizontal, QScrollBar::sub-line:horizontal {{ width: 0px; 
 QScrollBar::add-page:horizontal, QScrollBar::sub-page:horizontal {{ background: transparent; }}
 
 QMenu {{ background-color: #151515; color: #fff; border: 1px solid #333; border-radius: 8px; font-size: 13px; padding: 5px; }}
-QMenu::item {{ padding: 8px 25px; border-radius: 4px; }}
+QMenu::item {{ padding: 8px 25px 8px 12px; border-radius: 4px; }}
+QMenu::icon {{ padding-left: 8px; }}
 QMenu::item:selected {{ background-color: #333333; color: #ffffff; }}
 QMenu::item:selected#danger {{ background-color: {BTN_DANGER}; color: white; }}
 

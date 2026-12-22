@@ -12,7 +12,9 @@
 | `widgets.py`, `config.py`, `utils.py`, `updater.py` | UI-віджети, пресети/мапінги, WinAPI-утиліти, оновлення |
 | `app_catalog.py`, `app_picker.py` | Встановлені програми (меню «Пуск» + Microsoft Store), вікно вибору програм, запуск програм / сайтів / груп |
 | `hints.py`, `tour.py` | Підказки зі стрілкою (пояснення до дій, кнопок, енкодерів) і покрокові підказки по вікну |
-| `docs/manual/` | Джерело інструкції користувача (`assets/manual.pdf`): HTML, знімки екрана, шрифти |
+| `i18n.py`, `lang_en.py` | Мови інтерфейсу: англійська (типова) і українська; перемикання в налаштуваннях |
+| `autostart.py` | Запуск разом з Windows |
+| `docs/manual/` | Джерело інструкції користувача (`assets/manual.pdf`, `assets/manual_en.pdf`): HTML, знімки екрана, шрифти |
 | `firmware/VPT_MacroPad/` | Прошивка RP2040 (Arduino-Pico core) — вихідний код для Arduino IDE |
 | `firmware/uf2/` | Зібрана прошивка — можна прошити з програми без Arduino IDE |
 | `extension/` | Розширення Chrome/Edge для керування YouTube (див. `extension/README.md`, оновлення в магазині — `extension/CHROME_WEB_STORE.md`) |
@@ -34,13 +36,21 @@
   (визначається тими самими правилами, що й запис у пам'ять плати, `board_sync.py`). Бульбашка
   сама вибирає сторону й не виходить за край екрана; стандартні `setToolTip()` показуються нею ж.
   Пояснення до дій вимикаються в налаштуваннях.
-* **Інструкція користувача** — `assets/manual.pdf` (20 сторінок, зміст з номерами сторінок,
-  закладки). Джерело — `docs/manual/manual.html`; після змін інтерфейсу чи тексту:
+* **Інструкція користувача** — `assets/manual.pdf` (українська) і `assets/manual_en.pdf` (англійська);
+  програма відкриває ту, що відповідає мові інтерфейсу. Джерела — `docs/manual/manual.html` і
+  `manual_en.html`; після змін інтерфейсу чи тексту:
 
 ```bash
-python tools/manual_screenshots.py   # знімки екрана зі справжньої програми (Qt offscreen, 2×)
-node tools/build_manual.cjs          # PDF через Chromium (Playwright); номери сторінок — pdftotext
+python tools/manual_screenshots.py             # знімки екрана зі справжньої програми (Qt offscreen, 2×)
+python tools/manual_screenshots.py --lang en   # те саме для англійської інструкції
+node tools/build_manual.cjs                    # обидва PDF через Chromium (Playwright); номери сторінок — pdftotext
 ```
+
+## Мови інтерфейсу
+
+Типова мова — англійська; українська вмикається в налаштуваннях («Language / Мова») одразу, без перезапуску.
+Українські тексти в коді — це ключі: `tr("Готово")`, для констант модуля — `N_("…")` і `tr()` там, де текст
+показується. Новий текст потрібно додати в `lang_en.py` — `tests/test_i18n.py` знайде пропущений переклад.
 
 ## Профілі з коробки
 

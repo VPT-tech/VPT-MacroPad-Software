@@ -200,10 +200,57 @@ def test_tour_keyboard_navigation(window, qapp):
     assert window.tour is None
 
 
-def test_manual_pdf_is_a_real_manual(window):
+@pytest.mark.parametrize("lang, name", [("uk", "manual.pdf"), ("en", "manual_en.pdf")])
+def test_manual_pdf_is_a_real_manual(window, monkeypatch, lang, name):
+    import i18n
+    monkeypatch.setattr(i18n, "language", lambda: lang)
     path = window.manual_path()
+    assert os.path.basename(path) == name
     assert os.path.isfile(path)
     data = open(path, "rb").read()
     assert data.startswith(b"%PDF")
     assert len(data) > 300_000          # зі знімками екрана, а не заглушка
     assert data.count(b"/Type /Page") - data.count(b"/Type /Pages") >= 8
+
+
+# Рядки таблиць інструкції, які не є назвами елементів інтерфейсу
+_NOT_UI = {"З програмою", "Без програми", "Поворот ліворуч / праворуч", "Обертання", "Language / Мова",
+           "With the app", "Without the app", "Turn left / right", "Rotation"}
+
+
+@pytest.mark.parametrize("name", ["manual.html", "manual_en.html"])
+def test_manual_names_match_the_interface(name):
+    """Кнопки й пункти меню в інструкції названо точно так, як у програмі цією мовою."""
+    import html
+    import re
+    from lang_en import EN
+
+    def plain(s):
+        return re.sub(r"\s+", " ", re.sub(r"<[^>]+>", "", html.unescape(s))).strip().replace("’", "'")
+    ui = EN.values() if name.endswith("_en.html") else (k.split("::", 1)[-1] for k in EN)
+    ui = [plain(s).lower() for s in ui]
+    root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+    with open(os.path.join(root, "docs", "manual", name), encoding="utf-8") as f:
+        text = f.read()
+    names = [part.strip() for m in re.findall(r'<span class="ui">(.*?)</span>', text, re.S)
+             for part in plain(m).split("→")]
+    names += [plain(m) for m in re.findall(r'<td class="k">(.*?)(?:<br>.*?)?</td>', text, re.S)]
+    unknown = []
+    for n in names:
+        start = re.split("[…“«]", n)[0].strip().lower()      # «Доступна версія …» — змінна частина
+        if len(n) > 1 and n not in _NOT_UI and not any(s.startswith(start) for s in ui):
+            unknown.append(n)
+    assert not unknown
+
+
+def test_both_manuals_have_the_same_chapters():
+    import re
+    root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+    ids = []
+    for name in ("manual.html", "manual_en.html"):
+        with open(os.path.join(root, "docs", "manual", name), encoding="utf-8") as f:
+            text = f.read()
+        ids.append(re.findall(r'<h[23] id="([^"]+)"', text))
+        for img in re.findall(r'src="(img[^"]*)"', text):
+            assert os.path.isfile(os.path.join(root, "docs", "manual", img)), img
+    assert ids[0] == ids[1] and len(ids[0]) == 20

@@ -4,108 +4,12 @@
 <meta charset="utf-8">
 <title>VPT | Pad — Інструкція користувача</title>
 <!--
-  Джерело інструкції assets/manual.pdf. Після змін:
-    python tools/manual_screenshots.py   (знімки екрана, якщо змінився інтерфейс)
-    node tools/build_manual.cjs          (PDF з номерами сторінок у змісті)
+  Джерело інструкції assets/manual.pdf (англійська — manual_en.html -> assets/manual_en.pdf).
+  Зміни вносьте в обидві мови. Після змін:
+    python tools/manual_screenshots.py      (знімки екрана, якщо змінився інтерфейс; --lang en — англійські)
+    node tools/build_manual.cjs             (обидва PDF з номерами сторінок у змісті)
 -->
-<style>
-  /* Inter (OFL, fonts/OFL.txt) — TrueType-шрифти вбудовуються в PDF як звичайний текст */
-  @font-face { font-family: "InterPDF"; font-weight: 400; font-style: normal; src: url("fonts/inter-latin-400-normal.woff2") format("woff2"); unicode-range: U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+2074,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD; }
-  @font-face { font-family: "InterPDF"; font-weight: 400; font-style: normal; src: url("fonts/inter-cyrillic-400-normal.woff2") format("woff2"); unicode-range: U+0301,U+0400-045F,U+0490-0491,U+04B0-04B1,U+2116; }
-  @font-face { font-family: "InterPDF"; font-weight: 500; font-style: normal; src: url("fonts/inter-latin-500-normal.woff2") format("woff2"); unicode-range: U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+2074,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD; }
-  @font-face { font-family: "InterPDF"; font-weight: 500; font-style: normal; src: url("fonts/inter-cyrillic-500-normal.woff2") format("woff2"); unicode-range: U+0301,U+0400-045F,U+0490-0491,U+04B0-04B1,U+2116; }
-  @font-face { font-family: "InterPDF"; font-weight: 600; font-style: normal; src: url("fonts/inter-latin-600-normal.woff2") format("woff2"); unicode-range: U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+2074,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD; }
-  @font-face { font-family: "InterPDF"; font-weight: 600; font-style: normal; src: url("fonts/inter-cyrillic-600-normal.woff2") format("woff2"); unicode-range: U+0301,U+0400-045F,U+0490-0491,U+04B0-04B1,U+2116; }
-  @font-face { font-family: "InterPDF"; font-weight: 700; font-style: normal; src: url("fonts/inter-latin-700-normal.woff2") format("woff2"); unicode-range: U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+2074,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD; }
-  @font-face { font-family: "InterPDF"; font-weight: 700; font-style: normal; src: url("fonts/inter-cyrillic-700-normal.woff2") format("woff2"); unicode-range: U+0301,U+0400-045F,U+0490-0491,U+04B0-04B1,U+2116; }
-  @font-face { font-family: "InterPDF"; font-weight: 800; font-style: normal; src: url("fonts/inter-latin-800-normal.woff2") format("woff2"); unicode-range: U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+2074,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD; }
-  @font-face { font-family: "InterPDF"; font-weight: 800; font-style: normal; src: url("fonts/inter-cyrillic-800-normal.woff2") format("woff2"); unicode-range: U+0301,U+0400-045F,U+0490-0491,U+04B0-04B1,U+2116; }
-  @page { size: A4; margin: 15mm 15mm 17mm 15mm; }
-  :root {
-    --ink: #1b2026; --sub: #5b6672; --line: #dde3e8; --accent: #008ea3; --accent-bg: #e6f8fb;
-    --warn: #b86e00; --ok: #198754; --dark: #0b0d10;
-  }
-  * { box-sizing: border-box; }
-  html { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
-  body { font-family: "InterPDF", "DejaVu Sans", sans-serif; font-size: 10.2pt; line-height: 1.5; color: var(--ink);
-         margin: 0; font-feature-settings: "cv11", "ss01"; }
-  h1, h2, h3 { line-height: 1.2; color: #0d1115; }
-  h2 { font-size: 19pt; margin: 0 0 10pt; padding-top: 2pt; break-after: avoid; position: relative; }
-  h2 .n { color: var(--accent); margin-right: 8pt; }
-  h3 { font-size: 12.5pt; margin: 14pt 0 5pt; break-after: avoid; position: relative; }
-  p { margin: 0 0 7pt; }
-  ul, ol { margin: 0 0 8pt; padding-left: 16pt; }
-  li { margin-bottom: 3pt; }
-  b, strong { font-weight: 650; }
-  a { color: var(--accent); text-decoration: none; }
-  .chapter { break-before: page; }
-  .keep { break-inside: avoid; }
-  .lead { font-size: 11pt; color: #2a323b; }
-  .muted { color: var(--sub); }
-  kbd { font-family: "InterPDF", "DejaVu Sans", sans-serif; font-size: 8.8pt; font-weight: 600; border: 1px solid #c6ced6; border-bottom-width: 2px;
-        border-radius: 4px; padding: 0 4px; background: #f6f8fa; white-space: nowrap; }
-  .ui { font-weight: 650; }
-
-  figure { margin: 8pt 0 12pt; break-inside: avoid; }
-  figure img { display: block; max-width: 100%; border-radius: 7px; border: 1px solid #1d232a; }
-  figure.plain img { border: none; border-radius: 0; }
-  figure.center img { margin: 0 auto; }
-  figcaption { font-size: 8.8pt; color: var(--sub); margin-top: 4pt; }
-  .w100 { width: 100%; } .w80 { width: 80%; } .w70 { width: 70%; } .w60 { width: 60%; } .w50 { width: 50%; } .w45 { width: 45%; } .w40 { width: 40%; } .w35 { width: 35%; }
-  .row { display: flex; gap: 14pt; align-items: flex-start; break-inside: avoid; }
-  .row > * { flex: 1; min-width: 0; }
-  .row.flow { break-inside: auto; }
-  .row > figure { margin-top: 0; }
-  .col-img { flex: 0 0 40%; }
-  .col-img-s { flex: 0 0 32%; }
-
-  .note, .tip, .warn { border-radius: 7px; padding: 7pt 10pt; margin: 8pt 0 10pt; break-inside: avoid; font-size: 9.6pt; }
-  .tip { background: var(--accent-bg); border-left: 3px solid var(--accent); }
-  .note { background: #f3f5f7; border-left: 3px solid #9aa6b2; }
-  .warn { background: #fff5e6; border-left: 3px solid var(--warn); }
-  .tip b:first-child, .note b:first-child, .warn b:first-child { margin-right: 4pt; }
-
-  table { border-collapse: collapse; width: 100%; margin: 6pt 0 10pt; font-size: 9.4pt; break-inside: avoid; }
-  th, td { text-align: left; vertical-align: top; padding: 4pt 6pt; border-bottom: 1px solid var(--line); }
-  th { font-weight: 650; color: #39424c; background: #f3f6f8; }
-  td.k { white-space: nowrap; font-weight: 600; }
-  .dot { display: inline-block; width: 8pt; height: 8pt; border-radius: 50%; vertical-align: -1pt; margin-right: 3pt; border: 1px solid #9aa6b2; }
-  .d-tap { background: #fff; } .d-dtap { background: #ffaa00; border-color: #ffaa00; } .d-hold { background: #b366ff; border-color: #b366ff; }
-  .d-ok { background: var(--ok); border-color: var(--ok); } .d-pc { background: #ffaa00; border-color: #ffaa00; }
-
-  .legend { counter-reset: none; list-style: none; padding: 0; columns: 2; column-gap: 18pt; }
-  .legend li { break-inside: avoid; padding-left: 22pt; position: relative; margin-bottom: 5pt; }
-  .legend .m { position: absolute; left: 0; top: 0; width: 15pt; height: 15pt; border-radius: 50%; background: #00e5ff;
-               color: #041014; font-weight: 700; font-size: 8.5pt; text-align: center; line-height: 15pt; }
-  .steps { list-style: none; padding: 0; counter-reset: st; }
-  .steps > li { counter-increment: st; padding-left: 24pt; position: relative; margin-bottom: 6pt; }
-  .steps > li::before { content: counter(st); position: absolute; left: 0; top: 0; width: 16pt; height: 16pt; border-radius: 50%;
-                        background: #00e5ff; color: #041014; font-weight: 700; font-size: 8.5pt; text-align: center; line-height: 16pt; }
-
-  /* обкладинка */
-  .cover { height: 263mm; display: flex; flex-direction: column; justify-content: space-between; }
-  .cover .brand { font-size: 44pt; font-weight: 800; color: #00b8cf; letter-spacing: -0.5pt; margin: 30mm 0 2mm; }
-  .cover .title { font-size: 22pt; font-weight: 600; margin: 0 0 4mm; }
-  .cover .subtitle { font-size: 11.5pt; color: var(--sub); max-width: 130mm; }
-  .cover img { width: 100%; border-radius: 10px; border: 1px solid #1d232a; }
-  .cover .meta { font-size: 9pt; color: var(--sub); }
-
-  /* зміст */
-  .toc h2 { margin-bottom: 14pt; }
-  .toc ol { list-style: none; padding: 0; margin: 0; }
-  .toc li { margin: 0; }
-  .toc a { display: flex; align-items: baseline; color: var(--ink); padding: 3.4pt 0; }
-  .toc .t { font-weight: 600; }
-  .toc .num { color: var(--accent); width: 20pt; font-weight: 700; }
-  .toc .fill { flex: 1; border-bottom: 1px dotted #b8c2cc; margin: 0 6pt; transform: translateY(-3pt); }
-  .toc .pg { min-width: 14pt; text-align: right; font-variant-numeric: tabular-nums; color: var(--sub); }
-  .toc .sub a { padding: 1.6pt 0 1.6pt 20pt; font-size: 9.3pt; color: #36404a; }
-  .toc .sub .t { font-weight: 500; }
-
-  /* позначки для визначення сторінок (лише перший прохід збирання) */
-  .pm { position: absolute; left: 0; top: 0; font-size: 1px; color: #fff; }
-  body.final .pm { display: none; }
-</style>
+<link rel="stylesheet" href="manual.css">
 </head>
 <body>
 
@@ -193,6 +97,8 @@
     <li><b>Встановіть і запустіть програму VPT | Pad.</b> Після встановлення вона з'являється в меню «Пуск».</li>
     <li><b>Підключіть макропад USB-кабелем.</b> Драйвери не потрібні: Windows бачить його як клавіатуру й мишу.
       Вгорі програми статус зміниться на <span class="ui"><span class="dot d-ok"></span>Підключено</span>.</li>
+    <li><b>Виберіть мову.</b> Програма відкривається англійською. Українська — кнопка з шестернею вгорі ліворуч →
+      <span class="ui">Language / Мова</span>; вікно перемикається одразу.</li>
     <li><b>Пройдіть покрокові підказки.</b> При першому запуску програма сама покаже, де що знаходиться
       (близько хвилини). Пропустити можна будь-коли, а повернутися — кнопкою <span class="ui">?</span> вгорі.</li>
     <li><b>Спробуйте стандартні профілі.</b> Програма вже має три готові профілі — «Медіа», «NumPad» і
@@ -207,7 +113,10 @@
     <tr><td class="k"><span class="dot" style="background:#ff3366;border-color:#ff3366"></span>Відключено</td>
       <td>Макропад не знайдено — див. розділ <a href="#s14">14</a>. Налаштовувати можна й так: усе запишеться,
         щойно пристрій підключиться.</td></tr>
+    <tr><td class="k"><span class="dot d-pc"></span>Порт зайнятий</td><td>Макропад підключено, але його порт зайняла інша
+      програма (напр. монітор порту в Arduino IDE). Закрийте її — з'єднання відновиться само.</td></tr>
   </table>
+  <p>Наведіть курсор на статус — підказка скаже, що зробити, а коли макропад підключено — покаже версію прошивки.</p>
 
   <h3>Програма працює у фоні</h3>
   <p>Хрестик <b>не закриває</b> програму, а ховає її в трей (значок біля годинника) — інакше дії, яким потрібна
@@ -223,7 +132,7 @@
   <h2 id="s3"><span class="pm">@@s3@@</span><span class="n">3</span>Головне вікно</h2>
   <figure><img src="img/main_annotated.png" alt="Головне вікно з номерами"></figure>
   <ul class="legend">
-    <li><span class="m">1</span><b>Налаштування</b> — автозапуск, OSD, стартовий профіль, прошивка (розділ <a href="#s10">10</a>).</li>
+    <li><span class="m">1</span><b>Налаштування</b> — мова, автозапуск, OSD, стартовий профіль, оновлення (розділ <a href="#s10">10</a>).</li>
     <li><span class="m">2</span><b>Довідка</b> — покрокові підказки й ця інструкція.</li>
     <li><span class="m">3</span><b>Стан підключення</b> макропада.</li>
     <li><span class="m">4</span><b>Вкладки</b> бібліотеки дій: Система, Медіа, Клавіатура, Запуск, Макроси.</li>
@@ -242,7 +151,7 @@
 <!-- ======================================================= 4 -->
 <section class="chapter">
   <h2 id="s4"><span class="pm">@@s4@@</span><span class="n">4</span>Як призначити дію на кнопку</h2>
-  <figure class="center"><img class="w70" src="img/assign_steps.png" alt="Призначення дії: кнопка, дія, Призначити" style="margin:0 auto"></figure>
+  <figure class="center"><img class="w50" src="img/assign_steps.png" alt="Призначення дії: кнопка, дія, Призначити" style="margin:0 auto"></figure>
   <ol class="steps">
     <li><b>Клікніть кнопку на макеті</b> — вона підсвітиться. Для крутилки клікніть потрібну зону (розділ <a href="#s5">5</a>).</li>
     <li><b>Виберіть дію</b> у списку ліворуч. Під кнопками режимів з'явиться підсумок, напр.
@@ -250,11 +159,13 @@
     <li><b>Натисніть «Призначити».</b> Кнопка напише «Збережено» — дія вже працює і записана в пам'ять макропада.</li>
   </ol>
   <p><b>Ще швидше — перетягніть.</b> Дію зі списку можна просто перетягнути мишею на кнопку макета. Якщо дія туди не
-    підходить (наприклад, дію для крутилки на звичайну кнопку), кнопка блимне червоним і підкаже, куди її перетягнути.</p>
+    підходить (наприклад, дію для крутилки на звичайну кнопку), кнопка блимне червоним і підкаже, куди її перетягнути.
+    Дія стає на «Клік»; щоб перетягнути її на подвійний клік чи утримання, спершу виберіть цю кнопку й режим.</p>
   <p><b>Порядок не важливий:</b> можна спершу вибрати дію, а потім кнопку. Клік по порожньому місцю скасовує вибір.</p>
   <p><b>Перевірити, що призначено:</b> назва дії видно прямо на кнопці; наведіть курсор — підказка покаже всі її дії
     (клік, подвійний клік, утримання).
-    <b>Видалити дію:</b> правий клік по кнопці → <span class="ui">Видалити призначення</span>.</p>
+    <b>Видалити дію:</b> правий клік по кнопці → <span class="ui">Видалити призначення</span>. Якщо на кнопці кілька дій,
+    у меню можна прибрати кожну окремо (напр. лише утримання).</p>
 
   <h3 id="s4-triggers"><span class="pm">@@s4-triggers@@</span>Клік, подвійний клік, утримання</h3>
   <div class="row">
@@ -278,7 +189,7 @@
 <!-- ======================================================= 5 -->
 <section class="chapter">
   <h2 id="s5"><span class="pm">@@s5@@</span><span class="n">5</span>Крутилки та їхні режими</h2>
-  <figure class="plain center"><img class="w60" src="img/encoder_zones.png" alt="Зони крутилки" style="margin:0 auto"></figure>
+  <figure class="plain center"><img class="w50" src="img/encoder_zones.png" alt="Зони крутилки" style="margin:0 auto"></figure>
   <table>
     <tr><th style="width:26%">Зона на макеті</th><th>Що робить</th><th style="width:30%">Які дії підходять</th></tr>
     <tr><td class="k">Натискання<br><span class="muted">(верхня дуга)</span></td><td>Натискання на крутилку — як звичайна кнопка,
@@ -306,10 +217,10 @@
           в підказці при наведенні на крутилку. Якщо на утриманні вже була дія, програма спитає, чи замінити її.</li>
       </ol>
       <p>Поточний режим видно в центрі крутилки на макеті, а при перемиканні — в екранному індикаторі. Прибрати зайві
-        режими: правий клік по центру → <span class="ui">Очистити додаткові режими крутилки</span> (утримання знову
+        режими: правий клік по центру → <span class="ui">Залишити лише один режим</span> (утримання знову
         вільне). Без програми макропад пам'ятає перші 4 режими й перемикає їх так само.</p>
     </div>
-    <figure class="col-img"><img src="img/smart_dial_menu.png" alt="Меню центру крутилки"><figcaption>Правий клік по
+    <figure class="col-img-s"><img src="img/smart_dial_menu.png" alt="Меню центру крутилки"><figcaption>Правий клік по
       центру крутилки, коли вибрано дію для обертання.</figcaption></figure>
   </div>
 </section>
@@ -389,8 +300,9 @@
         Яку саме комбінацію натискає дія, видно в підказці при наведенні.</p>
       <p><b>Швидке введення тексту</b> — впишіть текст (підпис, адресу, шаблон відповіді) і натисніть
         <span class="ui">Додати</span> або <kbd>Enter</kbd>. Поле збільшується разом із текстом (до 5 рядків, далі —
-        прокрутка); новий рядок — <kbd>Shift</kbd>+<kbd>Enter</kbd>. Текст з'явиться у списку нижче — його призначають як звичайну дію. Вводиться будь-якою
-        мовою, незалежно від розкладки, з емодзі.</p>
+        прокрутка); новий рядок — <kbd>Shift</kbd>+<kbd>Enter</kbd>. Текст з'явиться у списку нижче — його призначають як
+        звичайну дію. Вводиться будь-якою мовою, незалежно від розкладки, з емодзі. Змінити збережений текст — олівець
+        або подвійний клік: на кнопках, де він призначений, він теж оновиться.</p>
       <div class="note"><b>Комбінації працюють за фізичними клавішами:</b> <kbd>Ctrl</kbd>+<kbd>C</kbd> спрацює і з
         українською розкладкою.</div>
     </div>
@@ -428,8 +340,9 @@
         <li>Впишіть назву групи → <span class="ui">Створити</span> (або <kbd>Enter</kbd>). Відкриється редактор групи.</li>
         <li><span class="ui">Додати елемент</span> → <b>Програму…</b> (той самий список, можна кілька одразу),
           <b>Папку…</b> або <b>Сайт чи посилання…</b></li>
-        <li>Поле з секундами — пауза перед наступним елементом (деяким програмам потрібен час, щоб відкритись).</li>
-        <li>Призначте групу на кнопку, як будь-яку дію. Змінити групу — кнопка з шестернею поруч з нею.</li>
+        <li>Поле з секундами — пауза перед наступним елементом (деяким програмам потрібен час, щоб відкритись).
+          Стрілки ліворуч змінюють порядок запуску, а назву групи можна змінити прямо в заголовку.</li>
+        <li>Призначте групу на кнопку, як будь-яку дію. Змінити групу — олівець поруч з нею або подвійний клік.</li>
       </ol>
       <div class="note"><b>Програму видалили чи перемістили?</b> Замість тиші з'явиться попередження в OSD,
         а в списках біля неї — червоний знак оклику. Додайте її знову через «Вибрати програму…».</div>
@@ -460,7 +373,7 @@
     </div>
     <figure class="col-img-s"><img src="img/tab_macros.png" alt="Вкладка Макроси"></figure>
   </div>
-  <figure><img src="img/macro_editor.png" alt="Редактор макросу" style="width:80%"><figcaption>Редактор макросу: кроки згори вниз,
+  <figure><img src="img/macro_editor.png" alt="Редактор макросу" style="width:72%"><figcaption>Редактор макросу: кроки згори вниз,
     паузи — тонкими рядками між ними. Лінія зліва показує, поки яка клавіша затиснута.</figcaption></figure>
 
   <h3>Запис</h3>
@@ -496,7 +409,7 @@
       вікно).</li>
     <li>Меню <b>⋯</b>: усі паузи однакові, прибрати паузи, дублювати, очистити чи видалити макрос.</li>
   </ul>
-  <figure><img src="img/macro_keys.png" alt="Додавання клавіш" style="width:78%"><figcaption>Крок «Клавіші»:
+  <figure><img src="img/macro_keys.png" alt="Додавання клавіш" style="width:70%"><figcaption>Крок «Клавіші»:
     натисніть комбінацію на клавіатурі або клацніть клавіші на екранній.</figcaption></figure>
 
   <h3>Режими макросу</h3>
@@ -531,15 +444,15 @@
   </div>
   <table>
     <tr><th style="width:32%">Пункт меню</th><th>Що робить</th></tr>
-    <tr><td class="k">Завантажити пресет…</td><td>Замінює призначення профілю готовим набором: «Медіа», «NumPad»,
+    <tr><td class="k">Завантажити готовий набір</td><td>Замінює призначення профілю готовим набором: «Медіа», «NumPad»,
       «Офіс і браузер» (розділ <a href="#s15">15</a>). Назва профілю і прив'язка до програми лишаються.</td></tr>
-    <tr><td class="k">Прив'язати до .exe</td><td>Автоперемикання: профіль вмикається сам, коли ви переходите в цю
+    <tr><td class="k">Прив'язати до програми (.exe)</td><td>Автоперемикання: профіль вмикається сам, коли ви переходите в цю
       програму (напр. <i>photoshop.exe</i>), і повертається попередній, коли виходите з неї. Програму можна вибрати
-      зі списку відкритих або вписати назву процесу; порожнє поле прибирає прив'язку.</td></tr>
+      зі списку відкритих або вписати назву процесу; порожнє поле прибирає прив'язку. Одна програма — один профіль.</td></tr>
     <tr><td class="k">Перейменувати</td><td>Назва профілю (видно при наведенні, у треї та в OSD).</td></tr>
     <tr><td class="k">Дублювати профіль</td><td>Копія профілю — зручно зробити варіант існуючого.</td></tr>
     <tr><td class="k">Експорт профілю (.json)</td><td>Зберегти профіль у файл — для резервної копії, іншого ПК
-      чи щоб поділитися. Завантажити з файлу: кнопка <b>+</b> → «Імпорт профілю з файлу».</td></tr>
+      чи щоб поділитися. Макроси й групи запуску, які він використовує, теж потрапляють у файл. Завантажити з файлу: кнопка <b>+</b> → «Імпорт профілю з файлу».</td></tr>
     <tr><td class="k">Очистити призначення</td><td>Прибирає всі дії з профілю (сам профіль лишається).</td></tr>
     <tr><td class="k">Видалити профіль</td><td>Видаляє профіль повністю (останній видалити не можна).</td></tr>
   </table>
@@ -590,17 +503,19 @@
   <div class="row">
     <figure class="col-img-s"><img src="img/settings.png" alt="Вікно налаштувань"></figure>
     <div>
-      <table style="margin-top:0">
+      <table class="wrap" style="margin-top:0">
         <tr><th style="width:44%">Пункт</th><th>Що робить</th></tr>
+        <tr><td class="k">Language / Мова</td><td>Англійська або українська; перемикається одразу.</td></tr>
         <tr><td class="k">Запускати разом з Windows</td><td>Програма стартує згорнутою в трей після входу в систему.</td></tr>
-        <tr><td class="k">Автоперемикання профілів</td><td>Вмикає профілі, прив'язані до програм (.exe) — розділ <a href="#s8">8</a>.</td></tr>
-        <tr><td class="k">Екранний індикатор (OSD)</td><td>Віконце в куті екрана з гучністю, профілем тощо (розділ <a href="#s11">11</a>).</td></tr>
+        <tr><td class="k">Автоперемикання профілів за програмою</td><td>Вмикає профілі, прив'язані до програм (.exe) — розділ <a href="#s8">8</a>.</td></tr>
+        <tr><td class="k">Екранний індикатор поверх ігор (OSD)</td><td>Віконце в куті екрана з гучністю, профілем тощо (розділ <a href="#s11">11</a>).</td></tr>
         <tr><td class="k">Пояснення до дій при наведенні</td><td>Підказки до дій у списках. Можна вимкнути, коли вже все знайоме.</td></tr>
         <tr><td class="k">Прошити плату з файлу (.uf2)</td><td>Оновлення прошивки макропада (розділ <a href="#s11">11</a>). Вище видно
           версію прошивки підключеного макропада.</td></tr>
-        <tr><td class="k">З якого профілю стартує…</td><td>Стартовий профіль без програми (розділ <a href="#s9">9</a>).</td></tr>
-        <tr><td class="k">Скинути призначення цього профілю</td><td>Очищає поточний профіль.</td></tr>
+        <tr><td class="k">З якого профілю макропад стартує…</td><td>Стартовий профіль без програми (розділ <a href="#s9">9</a>).</td></tr>
+        <tr><td class="k">Очистити призначення цього профілю</td><td>Очищає поточний профіль.</td></tr>
         <tr><td class="k">Відновити стандартні профілі</td><td>Повертає три стандартні профілі (ваші профілі буде замінено).</td></tr>
+        <tr><td class="k">Перевірити оновлення</td><td>Чи є новіша версія програми. Вище видно поточну версію.</td></tr>
       </table>
     </div>
   </div>
@@ -626,7 +541,8 @@
     <figure class="col-img-s"><img src="img/tray_menu.png" alt="Меню в треї"></figure>
   </div>
   <h3>Оновлення програми й прошивки</h3>
-  <p>Програма сама перевіряє оновлення (при запуску й раз на добу). Коли воно є, вгорі вікна з'являється кнопка
+  <p>Програма сама перевіряє оновлення (при запуску й раз на добу); перевірити вручну — <span class="ui">Налаштування →
+    Перевірити оновлення</span>. Коли воно є, вгорі вікна з'являється кнопка
     <span class="ui">Доступна версія …</span>: натисніть її й погодьтеся — програма завантажить і встановить нову версію,
     а за потреби оновить і прошивку макропада. Файли перевіряються контрольною сумою.</p>
   <p><b>Прошивка з файлу:</b> <span class="ui">Налаштування → Прошити плату з файлу (.uf2)…</span> — програма сама
@@ -690,7 +606,7 @@
   <ul>
     <li>Перепідключіть кабель, спробуйте інший USB-порт (краще напряму в комп'ютер, без хаба).</li>
     <li>Деякі кабелі лише заряджають і не передають дані — спробуйте інший кабель.</li>
-    <li>Закрийте програми, які можуть займати порт макропада (Arduino IDE, монітори порту).</li>
+    <li>Статус «Порт зайнятий» — закрийте програму, яка зайняла порт макропада (Arduino IDE, монітор порту).</li>
     <li>Якщо макропад не реагує взагалі — прошийте його вручну через BOOTSEL (розділ <a href="#s11">11</a>).</li>
   </ul>
 
@@ -704,8 +620,8 @@
   </ul>
 
   <h3>Профіль перемикається сам</h3>
-  <p>Ймовірно, профіль прив'язаний до програми (.exe) — див. правий клік по профілю → <span class="ui">Прив'язати до .exe</span>.
-    Вимкнути зовсім: <span class="ui">Налаштування → Автоперемикання профілів</span>.</p>
+  <p>Ймовірно, профіль прив'язаний до програми (.exe) — див. правий клік по профілю → там буде
+    «Прив'язано до …». Вимкнути зовсім: <span class="ui">Налаштування → Автоперемикання профілів за програмою</span>.</p>
 
   <h3>YouTube не реагує</h3>
   <ul>
@@ -719,7 +635,7 @@
     меню «Пуск»: друга копія не відкриється, а покаже вікно вже запущеної.</p>
 
   <h3>Як почати спочатку</h3>
-  <p><span class="ui">Налаштування → Скинути призначення цього профілю</span> — очистити поточний профіль;
+  <p><span class="ui">Налаштування → Очистити призначення цього профілю</span> — очистити поточний профіль;
     <span class="ui">Відновити стандартні профілі</span> — повернути заводські профілі.</p>
 
   <h3>Як перенести налаштування на інший комп'ютер</h3>
@@ -735,7 +651,7 @@
 <section class="chapter">
   <h2 id="s15"><span class="pm">@@s15@@</span><span class="n">15</span>Стандартні профілі</h2>
   <p>Три готові профілі, з якими програма постачається. Повернути їх: <span class="ui">Налаштування → Відновити
-    стандартні профілі</span>, або завантажити в будь-який профіль: правий клік → <span class="ui">Завантажити пресет…</span>
+    стандартні профілі</span>, або завантажити в будь-який профіль: правий клік → <span class="ui">Завантажити готовий набір</span>.
     В усіх трьох <b>утримання натискання крутилки 3</b> перемикає на наступний профіль.</p>
   <h3>Медіа</h3>
   <table>

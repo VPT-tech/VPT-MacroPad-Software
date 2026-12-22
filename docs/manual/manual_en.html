@@ -1,0 +1,683 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>VPT | Pad — User manual</title>
+<!--
+  Source of assets/manual_en.pdf (the Ukrainian one is manual.html -> assets/manual.pdf).
+  Keep both languages in step. After changes:
+    python tools/manual_screenshots.py --lang en   (screenshots, if the interface changed)
+    node tools/build_manual.cjs                    (both PDFs with page numbers in the contents)
+-->
+<link rel="stylesheet" href="manual.css">
+</head>
+<body>
+
+<!-- ======================================================= cover -->
+<section class="cover">
+  <div>
+    <div class="brand">VPT | Pad</div>
+    <div class="title">User manual</div>
+    <div class="subtitle">How to set up your macropad: buttons, dials, profiles, macros, working without the app, and
+      answers to common questions.</div>
+  </div>
+  <img src="img_en/main.png" alt="Main window of the app">
+  <div class="meta">VPT | Pad for Windows · macropad firmware 1.3 and later</div>
+</section>
+
+<!-- ======================================================= contents -->
+<section class="toc chapter">
+  <h2>Contents</h2>
+  <ol>
+    <li><a href="#s1"><span class="num">1</span><span class="t">Getting to know VPT | Pad</span><span class="fill"></span><span class="pg" data-for="s1"></span></a></li>
+    <li><a href="#s2"><span class="num">2</span><span class="t">First start and connection</span><span class="fill"></span><span class="pg" data-for="s2"></span></a></li>
+    <li><a href="#s3"><span class="num">3</span><span class="t">Main window</span><span class="fill"></span><span class="pg" data-for="s3"></span></a></li>
+    <li><a href="#s4"><span class="num">4</span><span class="t">Assigning an action to a button</span><span class="fill"></span><span class="pg" data-for="s4"></span></a></li>
+    <li class="sub"><a href="#s4-triggers"><span class="t">Click, double click, hold</span><span class="fill"></span><span class="pg" data-for="s4-triggers"></span></a></li>
+    <li><a href="#s5"><span class="num">5</span><span class="t">Dials and their modes</span><span class="fill"></span><span class="pg" data-for="s5"></span></a></li>
+    <li><a href="#s6"><span class="num">6</span><span class="t">Action library</span><span class="fill"></span><span class="pg" data-for="s6"></span></a></li>
+    <li class="sub"><a href="#s6-system"><span class="t">System</span><span class="fill"></span><span class="pg" data-for="s6-system"></span></a></li>
+    <li class="sub"><a href="#s6-media"><span class="t">Media, YouTube, app volume</span><span class="fill"></span><span class="pg" data-for="s6-media"></span></a></li>
+    <li class="sub"><a href="#s6-keys"><span class="t">Keyboard and typed text</span><span class="fill"></span><span class="pg" data-for="s6-keys"></span></a></li>
+    <li class="sub"><a href="#s6-launch"><span class="t">Launching apps, websites and groups</span><span class="fill"></span><span class="pg" data-for="s6-launch"></span></a></li>
+    <li><a href="#s7"><span class="num">7</span><span class="t">Macros</span><span class="fill"></span><span class="pg" data-for="s7"></span></a></li>
+    <li><a href="#s8"><span class="num">8</span><span class="t">Profiles</span><span class="fill"></span><span class="pg" data-for="s8"></span></a></li>
+    <li><a href="#s9"><span class="num">9</span><span class="t">Working without the app</span><span class="fill"></span><span class="pg" data-for="s9"></span></a></li>
+    <li><a href="#s10"><span class="num">10</span><span class="t">Settings</span><span class="fill"></span><span class="pg" data-for="s10"></span></a></li>
+    <li><a href="#s11"><span class="num">11</span><span class="t">On-screen indicator, tray, updates</span><span class="fill"></span><span class="pg" data-for="s11"></span></a></li>
+    <li><a href="#s12"><span class="num">12</span><span class="t">YouTube browser extension</span><span class="fill"></span><span class="pg" data-for="s12"></span></a></li>
+    <li><a href="#s13"><span class="num">13</span><span class="t">Tips inside the app</span><span class="fill"></span><span class="pg" data-for="s13"></span></a></li>
+    <li><a href="#s14"><span class="num">14</span><span class="t">Questions and troubleshooting</span><span class="fill"></span><span class="pg" data-for="s14"></span></a></li>
+    <li><a href="#s15"><span class="num">15</span><span class="t">Default profiles</span><span class="fill"></span><span class="pg" data-for="s15"></span></a></li>
+  </ol>
+  <div class="tip" style="margin-top:18pt"><b>Tip.</b> The entries above are clickable, and your PDF viewer has a bookmarks
+    panel with the same chapters. To find a word in the text, press <kbd>Ctrl</kbd>+<kbd>F</kbd>.</div>
+</section>
+
+<!-- ======================================================= 1 -->
+<section class="chapter">
+  <h2 id="s1"><span class="pm">@@s1@@</span><span class="n">1</span>Getting to know VPT | Pad</h2>
+  <p class="lead">VPT | Pad is a macropad with <b>9 buttons</b> and <b>3 dials</b> that can also be pressed.
+    Each button and dial can do anything you like: a key combination, volume, launching an app, controlling
+    YouTube, a macro and more.</p>
+  <p>You set it up in the <b>VPT | Pad</b> app for Windows. The app also performs the actions the device can't do by
+    itself (launching apps, volume of individual apps, YouTube, typing text).</p>
+
+  <h3>Two ways of working</h3>
+  <table>
+    <tr><th style="width:30%">Mode</th><th>What works</th></tr>
+    <tr><td class="k">With the app</td><td>Everything: all actions, any number of profiles, the on-screen indicator (OSD),
+      automatic profile switching by the active app.</td></tr>
+    <tr><td class="k">Without the app</td><td>The macropad works like a regular USB keyboard: keys and shortcuts, media keys,
+      volume, scrolling, profile switching and simple macros. The device stores the first <b>8 profiles</b>.
+      More in chapter <a href="#s9">9</a>.</td></tr>
+  </table>
+
+  <h3>What is on the device</h3>
+  <div class="row">
+    <div>
+      <ul>
+        <li><b>Buttons 1–9</b> — a 3×3 grid (numbered left to right, top to bottom). Each takes up to three actions:
+          click, double click and hold.</li>
+        <li><b>Dials 1–3</b> — to the right of the buttons, top to bottom. A dial has four “zones”: press,
+          turn left, turn right and rotation (chapter <a href="#s5">5</a>).</li>
+        <li><b>Profiles</b> — separate sets of assignments (for example “Media”, “NumPad”, “Office”). Switch them
+          from the app or with a button on the macropad itself.</li>
+      </ul>
+    </div>
+    <figure class="col-img"><img src="img_en/hover_button.png" alt="Macropad layout"><figcaption>The layout in the app
+      mirrors the device: 9 buttons and 3 dials.</figcaption></figure>
+  </div>
+</section>
+
+<!-- ======================================================= 2 -->
+<section class="chapter">
+  <h2 id="s2"><span class="pm">@@s2@@</span><span class="n">2</span>First start and connection</h2>
+  <ol class="steps">
+    <li><b>Install and start VPT | Pad.</b> After installation it appears in the Start menu.</li>
+    <li><b>Connect the macropad with a USB cable.</b> No drivers needed: Windows sees it as a keyboard and mouse.
+      The status at the top of the app changes to <span class="ui"><span class="dot d-ok"></span>Connected</span>.</li>
+    <li><b>Take the guided tour.</b> On the first start the app shows you where everything is (about a minute).
+      You can skip it at any time and come back with the <span class="ui">?</span> button at the top.</li>
+    <li><b>Try the default profiles.</b> The app comes with three ready profiles — “Media”, “NumPad” and
+      “Office &amp; browser” (chapter <a href="#s15">15</a>). Use them right away or change them to your taste.</li>
+  </ol>
+  <p><b>Language:</b> the app starts in English. To switch to Ukrainian, click the gear at the top left →
+    <span class="ui">Language / Мова</span>; the window changes at once.</p>
+
+  <h3>Connection status</h3>
+  <table>
+    <tr><th style="width:32%">What it says</th><th>What it means</th></tr>
+    <tr><td class="k"><span class="dot" style="background:#888"></span>Searching…</td><td>The app has just started and is looking for the macropad.</td></tr>
+    <tr><td class="k"><span class="dot d-ok"></span>Connected</td><td>All good. Changes are saved to the macropad memory immediately.</td></tr>
+    <tr><td class="k"><span class="dot" style="background:#ff3366;border-color:#ff3366"></span>Disconnected</td>
+      <td>No macropad found — see chapter <a href="#s14">14</a>. You can still set things up: everything is saved to the
+        device as soon as it is connected.</td></tr>
+    <tr><td class="k"><span class="dot d-pc"></span>Port busy</td><td>The macropad is plugged in, but another app is using its
+      port (e.g. the Arduino IDE serial monitor). Close it and the connection comes back by itself.</td></tr>
+  </table>
+  <p>Hover the status: the tip tells you what to do, and when the macropad is connected it shows the firmware version.</p>
+
+  <h3>The app keeps running in the background</h3>
+  <p>The close button <b>doesn't quit</b> the app, it hides it in the tray (the icon near the clock) — otherwise actions
+    that need the app would stop working. Click the icon to open the window; to quit completely, right-click it →
+    <span class="ui">Quit</span>. To start the app automatically, turn on <span class="ui">Start with Windows</span>
+    in the settings.</p>
+  <div class="note"><b>Can't see the icon?</b> Windows hides new icons under the <b>˄</b> arrow near the clock.
+    You can drag it onto the taskbar to keep it always visible.</div>
+</section>
+
+<!-- ======================================================= 3 -->
+<section class="chapter">
+  <h2 id="s3"><span class="pm">@@s3@@</span><span class="n">3</span>Main window</h2>
+  <figure><img src="img_en/main_annotated.png" alt="Main window with numbers"></figure>
+  <ul class="legend">
+    <li><span class="m">1</span><b>Settings</b> — language, autostart, OSD, start profile, updates (chapter <a href="#s10">10</a>).</li>
+    <li><span class="m">2</span><b>Help</b> — guided tips and this manual.</li>
+    <li><span class="m">3</span><b>Connection status</b> of the macropad.</li>
+    <li><span class="m">4</span><b>Tabs</b> of the action library: System, Media, Keyboard, Launch, Macros.</li>
+    <li><span class="m">5</span><b>Actions</b> of the selected tab, grouped in blocks. Hover one to see an explanation.</li>
+    <li><span class="m">6</span><b>Press type</b>: click, double click or hold.</li>
+    <li><span class="m">7</span><b>Assign</b> — saves the selected action to the selected button.</li>
+    <li><span class="m">8</span><b>Macropad layout</b>: 9 buttons and 3 dials. Click to select, right-click for a menu.</li>
+    <li><span class="m">9</span><b>Profiles</b>: click to switch, “+” for a new one or an import, right-click for the profile menu.</li>
+  </ul>
+  <div class="tip"><b>Layout buttons</b> show the icon and name of the assigned action (for apps — the app icon), and the
+    center of a dial shows its current mode. <b>Dots</b> in the corner of a button show what is assigned:
+    <span class="dot d-tap"></span>click, <span class="dot d-dtap"></span>double click,
+    <span class="dot d-hold"></span>hold. A cyan dot means profile switching. An empty button has no label and no dots.</div>
+</section>
+
+<!-- ======================================================= 4 -->
+<section class="chapter">
+  <h2 id="s4"><span class="pm">@@s4@@</span><span class="n">4</span>Assigning an action to a button</h2>
+  <figure class="center"><img class="w60" src="img_en/assign_steps.png" alt="Assigning: button, action, Assign" style="margin:0 auto"></figure>
+  <ol class="steps">
+    <li><b>Click a button on the layout</b> — it lights up. For a dial, click the zone you need (chapter <a href="#s5">5</a>).</li>
+    <li><b>Select an action</b> in the list on the left. A summary appears below the press types, e.g.
+      <i>“Button 2 · click → Copy”</i>.</li>
+    <li><b>Press “Assign”.</b> The button says “Saved” — the action already works and is stored in the macropad memory.</li>
+  </ol>
+  <p><b>Even faster — drag it.</b> You can simply drag an action from the list onto a layout button. If it doesn't fit there
+    (for example, a dial action on a regular button), the button flashes red and tells you where to drag it instead.
+    The action goes to “Click”; to drop it on double click or hold, select that button and press type first.</p>
+  <p><b>The order doesn't matter:</b> you can select the action first and the button second. Clicking an empty area clears
+    the selection.</p>
+  <p><b>See what is assigned:</b> the action name is right on the button; hover it to see all its actions
+    (click, double click, hold).
+    <b>Remove an action:</b> right-click the button → <span class="ui">Remove assignment</span>. If a button has several
+    actions, the menu lets you remove each one separately (e.g. only the hold).</p>
+
+  <h3 id="s4-triggers"><span class="pm">@@s4-triggers@@</span>Click, double click, hold</h3>
+  <div class="row">
+    <div>
+      <p>One button (or pressing a dial) can do up to three different things. Before selecting an action, choose what it
+        should react to:</p>
+      <ul>
+        <li><span class="dot d-tap"></span><b>Click</b> — a normal press.</li>
+        <li><span class="dot d-dtap"></span><b>Double</b> — two quick presses (within ≈ 0.2 s).</li>
+        <li><span class="dot d-hold"></span><b>Hold</b> — press and hold for ≈ 0.3 s.</li>
+      </ul>
+    </div>
+    <figure class="col-img"><img src="img_en/triggers.png" alt="Click / Double / Hold switch"></figure>
+  </div>
+  <p>When you select another button, the switch goes back to “Click” so that you don't put an action on hold by accident.
+    Turning and rotating a dial have no such switch: the action fires on every step.</p>
+  <div class="note"><b>Why does a click sometimes fire with a slight delay?</b> If the button has a double-click action,
+    the macropad waits ≈ 0.2 s after the first press to see whether a second one follows. Without a double click there is
+    no delay.</div>
+</section>
+
+<!-- ======================================================= 5 -->
+<section class="chapter">
+  <h2 id="s5"><span class="pm">@@s5@@</span><span class="n">5</span>Dials and their modes</h2>
+  <figure class="plain center"><img class="w50" src="img_en/encoder_zones.png" alt="Dial zones" style="margin:0 auto"></figure>
+  <table>
+    <tr><th style="width:26%">Zone on the layout</th><th>What it does</th><th style="width:30%">Suitable actions</th></tr>
+    <tr><td class="k">Press<br><span class="muted">(top arc)</span></td><td>Pressing the dial works like a regular button,
+      with click, double click and hold.</td><td>Any button actions.</td></tr>
+    <tr><td class="k">Turn left / right<br><span class="muted">(side zones)</span></td><td>The action runs on every
+      “tick” in that direction. E.g. <kbd>←</kbd> / <kbd>→</kbd> or “Undo” / “Redo”.</td><td>Button actions
+      (keys, shortcuts, media).</td></tr>
+    <tr><td class="k">Rotation<br><span class="muted">(center)</span></td><td>One action for both directions: volume,
+      scroll, zoom, brightness, seeking.</td><td>Only actions with the dial icon on the right (e.g. “System volume”,
+      “Scroll”).</td></tr>
+  </table>
+  <p>Side zones and the center can be combined — both fire when you turn. The faster you turn, the bigger the step, so a long
+    page or video can be skipped through in one move.</p>
+
+  <h3>Several modes on one dial</h3>
+  <div class="row flow">
+    <div>
+      <p>One dial can be volume, scroll, zoom and so on in turn:</p>
+      <ol class="steps">
+        <li>Assign the first mode to the center of the dial as usual.</li>
+        <li>Select another dial action in the list, then <b>right-click</b> the center of the dial →
+          <span class="ui">Add “…” as another mode</span>. Repeat for more modes.</li>
+        <li><b>Press and hold</b> the dial (≈ 0.3 s) to switch modes; a <b>normal press</b> keeps doing its own action.
+          The app reminds you with a tip next to the dial, and the same note is in the dial's hover tip. If something was
+          already on hold, the app asks whether to replace it.</li>
+      </ol>
+      <p>The current mode is shown in the center of the dial on the layout and in the on-screen indicator when you switch. To
+        remove extra modes, right-click the center → <span class="ui">Keep only one mode</span> (hold is free again).
+        Without the app the macropad remembers the first 4 modes and switches them the same way.</p>
+    </div>
+    <figure class="col-img-s"><img src="img_en/smart_dial_menu.png" alt="Dial center menu"><figcaption>Right-clicking the
+      center of a dial with a rotation action selected.</figcaption></figure>
+  </div>
+</section>
+
+<!-- ======================================================= 6 -->
+<section class="chapter">
+  <h2 id="s6"><span class="pm">@@s6@@</span><span class="n">6</span>Action library</h2>
+  <p>All actions live in five tabs on the left, grouped in blocks. Actions with the <b>dial icon</b> on the right are for
+    rotation: they go in the center of a dial. Hover any action to see what it does, which keys it presses, and whether it
+    works <b>without the app</b> (<span class="dot d-ok"></span>green mark) or only while the
+    <b>app is running</b> (<span class="dot d-pc"></span>orange).</p>
+  <figure class="center"><img class="w70" src="img_en/hover_action.png" alt="Explanation on hover" style="margin:0 auto"></figure>
+
+  <h3 id="s6-system"><span class="pm">@@s6-system@@</span>System</h3>
+  <div class="row">
+    <figure class="col-img-s"><img src="img_en/tab_system.png" alt="System tab"></figure>
+    <div>
+      <p><b>Profiles</b></p>
+      <ul>
+        <li><b>Next / Previous profile</b> — in a loop.</li>
+        <li><b>Go to profile…</b> — after you click it, the app asks which one (also when you drag it onto a button).</li>
+        <li><b>Profile while held…</b> — the chosen profile is active while you hold the button; release it and the
+          previous one is back. Handy as a “second set” of buttons.</li>
+      </ul>
+      <p><b>Dial</b> — monitor brightness, scroll, zoom, undo / redo (<kbd>Ctrl</kbd>+<kbd>Z</kbd> /
+        <kbd>Ctrl</kbd>+<kbd>Y</kbd>). For several modes on one dial see chapter <a href="#s5">5</a>.</p>
+      <p><b>Windows</b> — Task Manager, show desktop, screenshot, lock the PC, sleep.</p>
+      <div class="note"><b>Brightness:</b> with the app it changes on all monitors (if the monitor supports DDC/CI —
+        usually enabled in the monitor menu), without the app — only on a laptop screen.</div>
+    </div>
+  </div>
+
+  <h3 id="s6-media"><span class="pm">@@s6-media@@</span>Media, YouTube, app volume</h3>
+  <div class="row">
+    <figure class="col-img-s"><img src="img_en/tab_media.png" alt="Media tab"></figure>
+    <div>
+      <p><b>Sound &amp; player</b> — works with any player (Spotify, a browser, the Windows player): play / pause, next and
+        previous track, system volume (buttons or a dial), mute. <b>Mute microphone</b> works for all apps at once
+        (Discord, Zoom, Teams…); while the microphone is off, the layout button turns red.</p>
+      <p><b>YouTube</b> — the block is collapsed, click its heading to expand it. Play / pause, seeking, next and previous
+        video, player volume and speed, captions, theater mode, like, restart; for a dial — seek, volume, speed.
+        The <b>seek step</b> (1, 3, 5 or 10 s) is chosen below the Back and Forward buttons. A browser extension is
+        required (chapter <a href="#s12">12</a>); the <span class="ui">?</span> button next to the heading shows whether it
+        is connected.</p>
+    </div>
+  </div>
+  <div class="row" style="margin-top:6pt">
+    <figure class="col-img-s"><img src="img_en/tab_media_mixer.png" alt="Volume of individual apps"></figure>
+    <div>
+      <p><b>Volume of individual apps</b> (mixer):</p>
+      <ol class="steps">
+        <li>Start the app you need (a game, Discord, a browser) so that it plays sound.</li>
+        <li>Pick it in the list. If it isn't there, press the refresh button to the right of the list.</li>
+        <li>Assign <span class="ui">Change volume</span> to a dial or <span class="ui">Mute</span> to a button.</li>
+      </ol>
+      <p>For example, you can turn a game down without touching the voices in Discord.</p>
+    </div>
+  </div>
+
+  <h3 id="s6-keys"><span class="pm">@@s6-keys@@</span>Keyboard and typed text</h3>
+  <p><b>Virtual keyboard</b> — for any key combination. Press <span class="ui">Virtual keyboard</span> and a keyboard appears
+    under the layout. Click the keys one by one (e.g. <kbd>Ctrl</kbd>, <kbd>Shift</kbd>, <kbd>S</kbd>) — the shortcut is
+    shown at the top and the keys light up with numbers. Even easier — <span class="ui">From keyboard</span>: press the
+    shortcut on your own keyboard and it appears by itself (<kbd>Esc</kbd> to cancel). Then select a layout button and press
+    “Assign”. Click a key again to remove it, <span class="ui">Clear</span> starts over.</p>
+  <figure><img src="img_en/virtual_keyboard.png" alt="Virtual keyboard"></figure>
+  <p>The keyboard adapts to the window size. In a small window it splits into two pages, switched on the left:
+    <b>Main</b> / <b>Navigation, Numpad, F13–F24, Mouse</b>. A dot next to a page name means that keys are selected there
+    too.</p>
+  <figure><img src="img_en/virtual_keyboard_compact.png" alt="Virtual keyboard in a small window"
+    style="width:62%"></figure>
+  <div class="row">
+    <div>
+      <p><b>Shortcuts</b> — copy, paste, cut, undo, select all, save, close window. Hover an action to see the exact
+        combination it presses.</p>
+      <p><b>Quick text</b> — type some text (a signature, an address, a reply template) and press
+        <span class="ui">Add</span> or <kbd>Enter</kbd>. The field grows with the text (up to 5 lines, then it scrolls);
+        <kbd>Shift</kbd>+<kbd>Enter</kbd> starts a new line. The text appears in the list below and is assigned like any
+        other action. It can be in any language, with emoji, whatever the keyboard layout. To change a saved text, use the
+        pencil or double-click it: buttons that use it are updated too.</p>
+      <div class="note"><b>Shortcuts use physical keys:</b> <kbd>Ctrl</kbd>+<kbd>C</kbd> works with any keyboard
+        layout.</div>
+    </div>
+    <figure class="col-img-s"><img src="img_en/tab_keyboard.png" alt="Keyboard tab"></figure>
+  </div>
+
+  <h3 id="s6-launch"><span class="pm">@@s6-launch@@</span>Launching apps, websites and groups</h3>
+  <div class="row">
+    <figure class="col-img-s"><img src="img_en/tab_launch.png" alt="Launch tab"></figure>
+    <div>
+      <p><b>Choose an app…</b> opens a list of <b>all installed apps</b> — the same as in the Start menu, including
+        Microsoft Store apps (Spotify, WhatsApp…) and those that install themselves without asking for a folder
+        (Claude, Discord, Telegram). No need to look for an .exe on the disk.</p>
+      <ol class="steps">
+        <li>Start typing a name in the search field — the list is filtered.</li>
+        <li>Click an app (hold <kbd>Ctrl</kbd> or <kbd>Shift</kbd> for several) → <span class="ui">Add</span>.
+          A double click or <kbd>Enter</kbd> adds it right away.</li>
+        <li>Apps appear under <b>“Saved apps and websites”</b> (alphabetically). If you picked just one, it is already
+          selected: click a layout button and “Assign”.</li>
+      </ol>
+      <p>Not in the list (portable, from a USB stick)? The <span class="ui">Other file…</span> button in the same window
+        takes an app, a shortcut (.lnk) or any file.</p>
+    </div>
+  </div>
+  <figure class="center"><img class="w40" src="img_en/app_picker.png" alt="Choosing an app" style="margin:0 auto">
+    <figcaption style="text-align:center">Choosing apps: search, several at once.</figcaption></figure>
+  <p><b>Websites and links</b> — enter an address (<i>https://</i> is optional) and press <span class="ui">Add</span>
+    or <kbd>Enter</kbd>. App links work too: <i>steam://rungameid/730</i> starts a Steam game, <i>mailto:</i> opens a new
+    email. The trash icon removes the entry from the saved list <b>and from the buttons</b> it is assigned to.</p>
+  <div class="row">
+    <div>
+      <p><b>Multi-launch (groups)</b> — one button opens several apps and websites one after another, for example
+        “Work morning”: mail, calendar, messenger.</p>
+      <ol class="steps">
+        <li>Enter a group name → <span class="ui">Create</span> (or <kbd>Enter</kbd>). The group editor opens.</li>
+        <li><span class="ui">Add item</span> → <b>App…</b> (the same list, several at once), <b>Folder…</b> or
+          <b>Website or link…</b></li>
+        <li>The field with seconds is a pause before the next item (some apps need time to open). The arrows on the left
+          change the launch order, and the group name can be changed right in the heading.</li>
+        <li>Assign the group to a button like any action. To change a group, use the pencil next to it or
+          double-click it.</li>
+      </ol>
+      <div class="note"><b>The app was removed or moved?</b> Instead of silence you get a warning in the OSD, and a red
+        exclamation mark next to it in the lists. Add it again with “Choose an app…”.</div>
+    </div>
+    <figure class="col-img"><img src="img_en/multi_launch.png" alt="Group editor"></figure>
+  </div>
+</section>
+
+<!-- ======================================================= 7 -->
+<section class="chapter">
+  <h2 id="s7"><span class="pm">@@s7@@</span><span class="n">7</span>Macros</h2>
+  <p>A macro is a sequence of steps that one button performs by itself: key presses and shortcuts, mouse clicks, pauses,
+    typed text. For example “select all → copy → paste a reply” or an auto-clicker.</p>
+  <div class="row">
+    <div>
+      <h3 style="margin-top:0">Creating one</h3>
+      <ol class="steps">
+        <li><b>Macros</b> tab → <span class="ui">Create macro</span>. The editor opens — type a name right away
+          (you can change it any time by clicking it).</li>
+        <li>Press <span class="ui">Record</span> and perform your actions — or add steps with the
+          <span class="ui">Keys</span>, <span class="ui">Text</span>, <span class="ui">Pause</span> and
+          <span class="ui">Mouse</span> buttons.</li>
+        <li>Press <span class="ui">Done</span> — the macro is already selected: click a layout button and
+          “Assign”.</li>
+      </ol>
+      <p>Everything is saved immediately. In the list, a click selects a macro for assigning, a double click or the pencil
+        opens the editor, the trash icon deletes it.</p>
+    </div>
+    <figure class="col-img-s"><img src="img_en/tab_macros.png" alt="Macros tab"></figure>
+  </div>
+  <figure><img src="img_en/macro_editor.png" alt="Macro editor" style="width:66%"><figcaption>Macro editor: steps from top to
+    bottom, pauses as thin rows between them. The line on the left shows while which key is held down.</figcaption></figure>
+
+  <h3>Recording</h3>
+  <p><span class="ui">Record</span> → within 3 seconds switch to the app you need and perform your actions. A recording bar
+    with a timer appears at the top of the screen, and the steps show up in the list live. To stop, press <kbd>Esc</kbd> or
+    <span class="ui">Stop</span>. The app tidies the recording up: press and release become one “Press” step,
+    <kbd>Ctrl</kbd> + <kbd>C</kbd> becomes one shortcut step, pauses are rounded. Recorded steps are inserted after the
+    selected step (or at the end).</p>
+  <p>The arrow next to the button opens recording options: the 3 s countdown, whether to keep pauses, and whether to record
+    mouse buttons and cursor movement.</p>
+
+  <h3>Macro steps</h3>
+  <table>
+    <tr><th style="width:30%">Button</th><th>What it adds</th></tr>
+    <tr><td class="k">Keys</td><td>A key press or shortcut. Press it on your keyboard or click it on the on-screen one.
+      For a single key you can choose <b>Press</b>, <b>Hold down</b> or <b>Release</b> — e.g. hold down
+      <kbd>Shift</kbd>, a few clicks, release <kbd>Shift</kbd>.</td></tr>
+    <tr><td class="k">Text</td><td>Types ready text in any language, with emoji and line breaks.</td></tr>
+    <tr><td class="k">Pause</td><td>Waits 50 ms … 1 s or as long as you set.</td></tr>
+    <tr><td class="k">Mouse</td><td>A left, right, middle or side click, wheel scroll, or moving the cursor to a point on the
+      screen (you can pick the current position).</td></tr>
+  </table>
+
+  <h3>Changing steps</h3>
+  <ul>
+    <li><b>Drag</b> a step to change the order (several selected ones at once too).</li>
+    <li><b>Double-click</b> to edit a step; the length of a pause is edited right in the row.</li>
+    <li><b>Right-click</b> for the step menu: edit, press / hold down / release, duplicate, move up / down, delete.</li>
+    <li><kbd>Del</kbd> deletes, <kbd>Ctrl</kbd>+<kbd>D</kbd> duplicates, <kbd>Ctrl</kbd>+<kbd>↑</kbd> /
+      <kbd>↓</kbd> moves, <kbd>Ctrl</kbd>+<kbd>Z</kbd> / <kbd>Ctrl</kbd>+<kbd>Y</kbd> undoes / redoes.</li>
+    <li><span class="ui">Test</span> runs the macro once after 3 seconds (switch to the right window in time).</li>
+    <li>The <b>⋯</b> menu: make all pauses equal, remove pauses, duplicate, clear or delete the macro.</li>
+  </ul>
+  <figure><img src="img_en/macro_keys.png" alt="Adding keys" style="width:62%"><figcaption>The “Keys” step: press the
+    shortcut on your keyboard or click the keys on the on-screen one.</figcaption></figure>
+
+  <h3>Macro modes</h3>
+  <table>
+    <tr><th style="width:30%">Mode</th><th>How it works</th></tr>
+    <tr><td class="k">Once</td><td>Each press runs the macro once.</td></tr>
+    <tr><td class="k">While held</td><td>Repeats while you hold the button.</td></tr>
+    <tr><td class="k">Toggle</td><td>The first press starts repeating, the second one stops it (e.g. an auto-clicker).</td></tr>
+  </table>
+  <p>For repeating modes a <b>Pause between repeats</b> field appears — how long to wait before the next round.</p>
+  <div class="tip"><b>Without the app</b> macros made of key presses, mouse buttons and pauses work (up to 32 macros).
+    The bottom of the editor says <i>“✓ Works without the app”</i> or <i>“Only with the app”</i>, and its tip explains
+    why (typed text, cursor movement or a macro that is too long).</div>
+</section>
+
+<!-- ======================================================= 8 -->
+<section class="chapter">
+  <h2 id="s8"><span class="pm">@@s8@@</span><span class="n">8</span>Profiles</h2>
+  <div class="row">
+    <div>
+      <p>A profile is a separate set of assignments for all buttons and dials — for example one for work and another for
+        games or video editing. Profiles are shown as numbers on the right; hover one to see its name.</p>
+      <ul>
+        <li><b>Switch:</b> click a number, use the tray icon menu, or a macropad button with the
+          “Next profile” / “Go to profile” action.</li>
+        <li><b>Create or import from a file:</b> the <b>+</b> button below the numbers.</li>
+        <li><b>Profile menu:</b> right-click a number. The app asks before deleting or clearing a profile.</li>
+      </ul>
+      <p>The active profile is remembered and stays the same after a restart (and on the macropad itself).</p>
+    </div>
+    <figure class="col-img"><img src="img_en/profile_menu.png" alt="Profile menu"></figure>
+  </div>
+  <table>
+    <tr><th style="width:32%">Menu item</th><th>What it does</th></tr>
+    <tr><td class="k">Load a ready-made set</td><td>Replaces the profile's assignments with a ready set: “Media”, “NumPad”,
+      “Office &amp; browser” (chapter <a href="#s15">15</a>). The profile name and app link stay.</td></tr>
+    <tr><td class="k">Link to an app (.exe)</td><td>Automatic switching: the profile turns on when you switch to that app
+      (e.g. <i>photoshop.exe</i>), and the previous one comes back when you leave it. Pick the app from the list of open
+      ones or type its process name; an empty field removes the link. One app — one profile.</td></tr>
+    <tr><td class="k">Rename</td><td>The profile name (shown on hover, in the tray and in the OSD).</td></tr>
+    <tr><td class="k">Duplicate profile</td><td>A copy of the profile — handy for making a variation.</td></tr>
+    <tr><td class="k">Export profile (.json)</td><td>Saves the profile to a file — for a backup, another PC or sharing. The
+      macros and launch groups it uses are included. To load a file: <b>+</b> → “Import a profile from a file”.</td></tr>
+    <tr><td class="k">Clear assignments</td><td>Removes all actions from the profile (the profile itself stays).</td></tr>
+    <tr><td class="k">Delete profile</td><td>Deletes the profile completely (the last one can't be deleted).</td></tr>
+  </table>
+  <div class="note"><b>More than 8 profiles?</b> The macropad memory holds the first 8. The rest work only while the app is
+    running (the hover tip of such a profile reminds you of this).</div>
+</section>
+
+<!-- ======================================================= 9 -->
+<section class="chapter">
+  <h2 id="s9"><span class="pm">@@s9@@</span><span class="n">9</span>Working without the app</h2>
+  <p>All changes are saved to the macropad memory automatically: the first 8 profiles, assignments, dial modes and macros.
+    So at home, at work or on someone else's computer without the app the macropad works the same — within what it can do by
+    itself.</p>
+  <table>
+    <tr><th style="width:50%"><span class="dot d-ok"></span>Works without the app</th><th><span class="dot d-pc"></span>Needs the app running</th></tr>
+    <tr><td>
+      <ul style="margin:0">
+        <li>keys and shortcuts, mouse buttons, scrolling</li>
+        <li>media keys: play / pause, tracks, volume, mute</li>
+        <li>profile switching (next, previous, go to, while held)</li>
+        <li>dials: volume, scroll, zoom, undo / redo, dial modes</li>
+        <li>system: Task Manager, show desktop, screenshot, lock</li>
+        <li>macros made of keys, mouse buttons and pauses</li>
+      </ul></td><td>
+      <ul style="margin:0">
+        <li>launching apps, websites and groups</li>
+        <li>volume of individual apps, microphone</li>
+        <li>YouTube control</li>
+        <li>typing text, macros with text or cursor movement</li>
+        <li>sleep</li>
+        <li>on-screen indicator (OSD), automatic profile switching, profiles beyond 8</li>
+        <li>brightness of external monitors</li>
+      </ul></td></tr>
+  </table>
+  <p>Whether a particular action works without the app is shown in its tip when you hover it in the list.</p>
+  <h3>Which profile the macropad starts with</h3>
+  <p>Without the app the macropad starts with the <b>last selected</b> profile. If you want it to always start with a certain
+    one (for example on a work PC), choose it in <span class="ui">Settings → Profile the macropad starts with when the app
+    isn't running</span>.</p>
+  <div class="tip"><b>Tip.</b> Put “Next profile” on hold of some button — then you can switch profiles even without the app.
+    In the default profiles this is press-and-hold of the third dial.</div>
+</section>
+
+<!-- ======================================================= 10 -->
+<section class="chapter">
+  <h2 id="s10"><span class="pm">@@s10@@</span><span class="n">10</span>Settings</h2>
+  <p>Open them with the gear button at the top left.</p>
+  <div class="row">
+    <figure class="col-img-s"><img src="img_en/settings.png" alt="Settings window"></figure>
+    <div>
+      <table class="wrap" style="margin-top:0">
+        <tr><th style="width:44%">Item</th><th>What it does</th></tr>
+        <tr><td class="k">Language / Мова</td><td>English or Ukrainian; changes at once.</td></tr>
+        <tr><td class="k">Start with Windows</td><td>The app starts minimized to the tray after you sign in.</td></tr>
+        <tr><td class="k">Switch profiles automatically by app</td><td>Turns on profiles linked to apps (.exe) — chapter <a href="#s8">8</a>.</td></tr>
+        <tr><td class="k">On-screen indicator over games (OSD)</td><td>A small window in the corner of the screen with volume, profile and so on (chapter <a href="#s11">11</a>).</td></tr>
+        <tr><td class="k">Explain actions on hover</td><td>Tips for actions in the lists. Turn them off once you know everything.</td></tr>
+        <tr><td class="k">Flash firmware from a file (.uf2)</td><td>Updates the macropad firmware (chapter <a href="#s11">11</a>). The
+          version on the connected macropad is shown above.</td></tr>
+        <tr><td class="k">Profile the macropad starts with</td><td>The start profile without the app (chapter <a href="#s9">9</a>).</td></tr>
+        <tr><td class="k">Clear assignments of this profile</td><td>Clears the current profile.</td></tr>
+        <tr><td class="k">Restore default profiles</td><td>Brings back the three default profiles (yours will be replaced).</td></tr>
+        <tr><td class="k">Check for updates</td><td>Is there a newer version of the app? The current version is shown above.</td></tr>
+      </table>
+    </div>
+  </div>
+</section>
+
+<!-- ======================================================= 11 -->
+<section class="chapter">
+  <h2 id="s11"><span class="pm">@@s11@@</span><span class="n">11</span>On-screen indicator, tray, updates</h2>
+  <h3 style="margin-top:0">On-screen indicator (OSD)</h3>
+  <p>When you change the volume, switch a profile or a dial mode, or mute the microphone, a small window with the result
+    appears for a second in the top right corner of the screen — even over games. For YouTube it shows the video title and
+    position. You can turn it off in the settings.</p>
+  <div class="row">
+    <figure><img src="img_en/osd_volume.png" alt="Volume OSD"></figure>
+    <figure><img src="img_en/osd_profile.png" alt="Profile OSD"></figure>
+  </div>
+  <h3>Tray icon</h3>
+  <div class="row">
+    <div><p>Right-click the VPT | Pad icon near the clock:</p>
+      <ul><li><b>Open VPT | Pad</b> — show the app window;</li>
+        <li><b>Profile</b> — quickly switch the profile;</li>
+        <li><b>Quit</b> — close the app completely.</li></ul></div>
+    <figure class="col-img-s"><img src="img_en/tray_menu.png" alt="Tray menu"></figure>
+  </div>
+  <h3>Updating the app and firmware</h3>
+  <p>The app checks for updates by itself (at start and once a day); to check by hand use <span class="ui">Settings → Check
+    for updates</span>. When there is one, a <span class="ui">Version … is available</span> button appears at the top of the
+    window: press it and agree — the app downloads and installs the new version and, if needed, updates the macropad firmware
+    too. Files are verified with a checksum.</p>
+  <p><b>Firmware from a file:</b> <span class="ui">Settings → Flash firmware from a file (.uf2)…</span> — the app puts the
+    macropad into update mode and writes the file. Settings stored in the macropad survive the update.</p>
+  <div class="note"><b>By hand (if the macropad doesn't respond):</b> hold the <b>BOOTSEL</b> button on the board while
+    plugging in the cable — an <b>RPI-RP2</b> drive appears; copy the <i>.uf2</i> file onto it. The macropad restarts by
+    itself.</div>
+</section>
+
+<!-- ======================================================= 12 -->
+<section class="chapter">
+  <h2 id="s12"><span class="pm">@@s12@@</span><span class="n">12</span>YouTube browser extension</h2>
+  <div class="row">
+    <div>
+      <p>For buttons to control YouTube in the browser you need the free <b>“VPT Pad — YouTube Control”</b> extension
+        for Chrome (and Edge).</p>
+      <ol class="steps">
+        <li><b>Media</b> tab → the <span class="ui">?</span> button next to the YouTube heading → <span class="ui">Get the extension</span>
+          opens its page in the Chrome Web Store.</li>
+        <li>Press <b>“Add to Chrome”</b>.</li>
+        <li>Refresh your open YouTube tabs (<kbd>F5</kbd>). The same <span class="ui">?</span> button will say
+          “The extension is connected”.</li>
+      </ol>
+      <p>It works on YouTube (regular videos, Shorts, live streams) and in YouTube Music. The app and the extension talk only
+        inside your computer; no data is sent anywhere.</p>
+    </div>
+    <figure class="col-img-s"><img src="img_en/tab_media_youtube.png" alt="YouTube actions"></figure>
+  </div>
+  <h3>Which video a button controls</h3>
+  <p>A command always goes to <b>one</b> tab — the one that is playing now, or the one you controlled last. So
+    “pause → resume” reaches the same video even with several YouTube tabs open. Tabs without a video (home, search) are
+    skipped. You can pin a tab by hand: click the extension icon in the browser → choose a tab.</p>
+</section>
+
+<!-- ======================================================= 13 -->
+<section class="chapter">
+  <h2 id="s13"><span class="pm">@@s13@@</span><span class="n">13</span>Tips inside the app</h2>
+  <div class="row">
+    <div>
+      <p>The <span class="ui">?</span> button next to the settings gear opens the help menu:</p>
+      <ul>
+        <li><b>Guided tips</b> — a short tour of the window: the app highlights its parts one by one and explains them.
+          Keys: <kbd>→</kbd> or <kbd>Enter</kbd> — next, <kbd>←</kbd> — back, <kbd>Esc</kbd> — close.</li>
+        <li><b>User manual (PDF)</b> — this document.</li>
+      </ul>
+    </div>
+    <figure class="col-img"><img src="img_en/help_menu.png" alt="Help menu"></figure>
+  </div>
+  <figure><img src="img_en/tour.png" alt="Guided tips"><figcaption>Guided tips: the relevant part is highlighted, the rest of
+    the window is dimmed.</figcaption></figure>
+  <p><b>Hover tips:</b> on a layout button — what is assigned to it; on a dial zone — what the zone is; on an action in the
+    list — what it does and whether it works without the app; on icon buttons — what they are for.
+    Action explanations can be turned off in the settings.</p>
+</section>
+
+<!-- ======================================================= 14 -->
+<section class="chapter">
+  <h2 id="s14"><span class="pm">@@s14@@</span><span class="n">14</span>Questions and troubleshooting</h2>
+
+  <h3 style="margin-top:0">The app says “Disconnected”</h3>
+  <ul>
+    <li>Reconnect the cable, try another USB port (preferably directly on the computer, without a hub).</li>
+    <li>Some cables only charge and carry no data — try another cable.</li>
+    <li>“Port busy” means another app has taken the macropad's port (Arduino IDE, a serial monitor) — close it.</li>
+    <li>If the macropad doesn't react at all, flash it by hand via BOOTSEL (chapter <a href="#s11">11</a>).</li>
+  </ul>
+
+  <h3>A button does nothing</h3>
+  <ul>
+    <li>Hover the layout button — does it have an action? Is the right profile on?</li>
+    <li>Actions with the <span class="dot d-pc"></span>orange mark work only while the app is running (check the tray icon).</li>
+    <li>In a game or app running <b>as administrator</b>, Windows blocks actions from VPT | Pad if it runs without those
+      rights. Actions the macropad performs itself (keys, media) always work. The fix is to run VPT | Pad as
+      administrator.</li>
+  </ul>
+
+  <h3>The profile switches by itself</h3>
+  <p>The profile is probably linked to an app (.exe): right-click it — the menu will say “Linked to …”. To turn this off
+    completely: <span class="ui">Settings → Switch profiles automatically by app</span>.</p>
+
+  <h3>YouTube doesn't respond</h3>
+  <ul>
+    <li>Is the extension installed, and does the <span class="ui">?</span> button in the Media tab say “The extension is connected”?</li>
+    <li>After installing the extension, refresh the YouTube tab (<kbd>F5</kbd>).</li>
+    <li>With several browsers that have the extension, the command goes to the one where YouTube played last.</li>
+  </ul>
+
+  <h3>The app has “disappeared”</h3>
+  <p>It is in the tray — the icon near the clock (maybe under the <b>˄</b> arrow). If there is no icon, start the app again from
+    the Start menu: it won't open a second copy but will show the window of the running one.</p>
+
+  <h3>How to start over</h3>
+  <p><span class="ui">Settings → Clear assignments of this profile</span> clears the current profile;
+    <span class="ui">Restore default profiles</span> brings back the factory ones.</p>
+
+  <h3>Moving your settings to another computer</h3>
+  <p>Export your profiles (right-click a profile → <span class="ui">Export profile</span>) and import them on the other PC.
+    All settings together are stored in <i>%APPDATA%\macropad_config.json</i> — you can simply copy this file.</p>
+
+  <h3>If you need help</h3>
+  <p>The app keeps a log in <i>%APPDATA%\VPT_Pad.log</i> (paste this path into the File Explorer address bar).
+    Send this file together with a description of the problem — it is the fastest way to find the cause.</p>
+</section>
+
+<!-- ======================================================= 15 -->
+<section class="chapter">
+  <h2 id="s15"><span class="pm">@@s15@@</span><span class="n">15</span>Default profiles</h2>
+  <p>Three ready profiles come with the app. To bring them back: <span class="ui">Settings → Restore default
+    profiles</span>, or load one into any profile: right-click → <span class="ui">Load a ready-made set</span>.
+    In all three, <b>pressing and holding dial 3</b> switches to the next profile.</p>
+  <h3>Media</h3>
+  <table>
+    <tr><th style="width:24%">Buttons 1–3</th><td>Previous track · Play / pause · Next track</td></tr>
+    <tr><th>Buttons 4–6</th><td>File Explorer · Mute microphone · Screenshot</td></tr>
+    <tr><th>Buttons 7–9</th><td>Show desktop · Task Manager · Lock PC</td></tr>
+    <tr><th>Dial 1</th><td>Scroll; press — middle mouse button</td></tr>
+    <tr><th>Dial 2</th><td>Zoom; press — zoom 100%</td></tr>
+    <tr><th>Dial 3</th><td>System volume; press — mute, hold — next profile</td></tr>
+  </table>
+  <h3>NumPad</h3>
+  <table>
+    <tr><th style="width:24%">Buttons 1–9</th><td>Digits as on a keyboard numpad: 7 8 9 / 4 5 6 / 1 2 3</td></tr>
+    <tr><th>Dial 1</th><td>Turn — arrows <kbd>←</kbd> / <kbd>→</kbd>; press — <b>0</b>, hold — <b>.</b></td></tr>
+    <tr><th>Dial 2</th><td>Turn — arrows <kbd>↑</kbd> / <kbd>↓</kbd>; press — <b>Enter</b>, hold — <b>+</b></td></tr>
+    <tr><th>Dial 3</th><td>System volume; press — <b>Backspace</b>, hold — next profile</td></tr>
+  </table>
+  <h3>Office &amp; browser</h3>
+  <table>
+    <tr><th style="width:24%">Buttons 1–3</th><td>Copy · Paste · Cut</td></tr>
+    <tr><th>Buttons 4–6</th><td>Undo · Redo · Save</td></tr>
+    <tr><th>Buttons 7–9</th><td>Select all · Find · Switch window (<kbd>Alt</kbd>+<kbd>Tab</kbd>)</td></tr>
+    <tr><th>Dial 1</th><td>Scroll; press — middle mouse button</td></tr>
+    <tr><th>Dial 2</th><td>Turn — previous / next tab; press — new tab, hold — close tab</td></tr>
+    <tr><th>Dial 3</th><td>System volume; press — mute, hold — next profile</td></tr>
+  </table>
+</section>
+
+</body>
+</html>
