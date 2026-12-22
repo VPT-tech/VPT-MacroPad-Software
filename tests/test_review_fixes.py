@@ -105,4 +105,5 @@ def test_mixer_action_needs_a_selected_app(window):
 
 def test_short_text_name_is_not_marked_as_cut(window):
     assert window.get_fname("TEXT:Привіт") == "Текст: Привіт"
-    assert window.get_fname("TEXT:З повагою, Олена") == "Текст: З повагою,…"
+    assert window.get_fname("TEXT:З повагою, Олена") == "Текст: З повагою, Олена"
+    assert window.get_fname("TEXT:" + "а" * 60) == "Текст: " + "а" * 24 + "…"

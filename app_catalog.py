@@ -21,6 +21,8 @@ import subprocess
 import sys
 import threading
 
+from i18n import tr
+
 CREATE_NO_WINDOW = 0x08000000
 
 # Ярлики, які не є програмами: видалення, довідка, сайти, ліцензії
@@ -189,7 +191,7 @@ def launch_target(action):
     if kind == "EXE":
         path = os.path.normpath(value)
         if not os.path.exists(path):
-            return f"Не знайдено: {display_name(action)}"
+            return tr("Не знайдено: {name}", name=display_name(action))
         if os.path.isdir(path):
             _startfile(path)
         else:
@@ -206,7 +208,7 @@ def launch_target(action):
         else:
             subprocess.Popen(value, shell=True, creationflags=CREATE_NO_WINDOW)
     else:
-        return f"Невідома дія: {action}"
+        return tr("Невідома дія: {action}", action=action)
     return None
 
 

@@ -155,6 +155,17 @@ class SimSerial:
                 raise serial.SerialException("device gone")
             return b""
 
+    timeout = 0.35
+
+    def read(self, size=1):
+        """Як pyserial: чекає на перші байти до timeout, далі віддає, що є."""
+        try:
+            return self.lines.get(timeout=self.timeout)
+        except queue.Empty:
+            if self._eof:
+                raise serial.SerialException("device gone")
+            return b""
+
     def close(self):
         self._closed = True
 

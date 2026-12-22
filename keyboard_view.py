@@ -16,6 +16,7 @@ from PySide6.QtWidgets import (QWidget, QFrame, QHBoxLayout, QVBoxLayout, QLabel
                                QSizePolicy, QButtonGroup)
 
 import icons
+from i18n import tr, N_, language
 from icons import ICON_MUTED
 from hints import _ptr
 
@@ -43,29 +44,29 @@ def canon_key(k):
 
 # id -> (підпис на клавіші / у фішці, повна назва для підказки)
 _NAMES = {
-    "ctrl": ("Ctrl", "Ctrl"), "shift": ("Shift", "Shift"), "alt": ("Alt", "Alt"), "win": ("Win", "Win (клавіша Windows)"),
+    "ctrl": ("Ctrl", "Ctrl"), "shift": ("Shift", "Shift"), "alt": ("Alt", "Alt"), "win": ("Win", N_("Win (клавіша Windows)")),
     "esc": ("Esc", "Esc"), "tab": ("Tab", "Tab"), "caps lock": ("Caps Lock", "Caps Lock"),
-    "space": ("Пробіл", "Пробіл"), "enter": ("Enter", "Enter"), "backspace": ("Backspace", "Backspace"),
-    "menu": ("Menu", "Menu (контекстне меню)"),
-    "print screen": ("PrtSc", "Print Screen — знімок екрана"), "scroll lock": ("ScrLk", "Scroll Lock"),
+    "space": (N_("Пробіл"), N_("Пробіл")), "enter": ("Enter", "Enter"), "backspace": ("Backspace", "Backspace"),
+    "menu": ("Menu", N_("Menu (контекстне меню)")),
+    "print screen": ("PrtSc", N_("Print Screen — знімок екрана")), "scroll lock": ("ScrLk", "Scroll Lock"),
     "pause": ("Pause", "Pause / Break"),
     "insert": ("Ins", "Insert"), "delete": ("Del", "Delete"), "home": ("Home", "Home"), "end": ("End", "End"),
     "page up": ("PgUp", "Page Up"), "page down": ("PgDn", "Page Down"),
-    "up": ("↑", "Стрілка вгору"), "down": ("↓", "Стрілка вниз"), "left": ("←", "Стрілка ліворуч"),
-    "right": ("→", "Стрілка праворуч"),
+    "up": ("↑", N_("Стрілка вгору")), "down": ("↓", N_("Стрілка вниз")), "left": ("←", N_("Стрілка ліворуч")),
+    "right": ("→", N_("Стрілка праворуч")),
     "num lock": ("Num", "Num Lock"), "num /": ("/", "Num /"), "num *": ("*", "Num *"), "num -": ("−", "Num −"),
     "num +": ("+", "Num +"), "num enter": ("Enter", "Num Enter"), "num .": (".", "Num ."),
-    "mouse_left": ("ЛКМ", "Ліва кнопка миші"), "mouse_right": ("ПКМ", "Права кнопка миші"),
-    "mouse_middle": ("СКМ", "Середня кнопка миші (натиснути коліщатко)"),
-    "mouse_x1": ("Назад", "Бокова кнопка миші «Назад» (X1)"),
-    "mouse_x2": ("Вперед", "Бокова кнопка миші «Вперед» (X2)"),
-    "mouse_wheel_up": ("Кол. ↑", "Коліщатко миші — прокрутка вгору"),
-    "mouse_wheel_down": ("Кол. ↓", "Коліщатко миші — прокрутка вниз"),
+    "mouse_left": (N_("ЛКМ"), N_("Ліва кнопка миші")), "mouse_right": (N_("ПКМ"), N_("Права кнопка миші")),
+    "mouse_middle": (N_("СКМ"), N_("Середня кнопка миші (натиснути коліщатко)")),
+    "mouse_x1": (N_("Назад"), N_("Бокова кнопка миші «Назад» (X1)")),
+    "mouse_x2": (N_("Вперед"), N_("Бокова кнопка миші «Вперед» (X2)")),
+    "mouse_wheel_up": (N_("Кол. ↑"), N_("Коліщатко миші — прокрутка вгору")),
+    "mouse_wheel_down": (N_("Кол. ↓"), N_("Коліщатко миші — прокрутка вниз")),
 }
 _CHIP_NAMES = {   # у фішках комбінацій — трохи повніше, ніж на маленькій клавіші
     "num lock": "Num Lock", "num /": "Num /", "num *": "Num *", "num -": "Num −", "num +": "Num +",
-    "num enter": "Num Enter", "num .": "Num .", "mouse_wheel_up": "Коліщатко ↑",
-    "mouse_wheel_down": "Коліщатко ↓",
+    "num enter": "Num Enter", "num .": "Num .", "mouse_wheel_up": N_("Коліщатко ↑"),
+    "mouse_wheel_down": N_("Коліщатко ↓"),
 }
 
 
@@ -73,9 +74,9 @@ def key_label(k, chip=False):
     """Короткий підпис клавіші: «Ctrl», «F5», «PgUp», «ЛКМ», «Num 7»."""
     k = canon_key(k)
     if chip and k in _CHIP_NAMES:
-        return _CHIP_NAMES[k]
+        return tr(_CHIP_NAMES[k])
     if k in _NAMES:
-        return _NAMES[k][0]
+        return tr(_NAMES[k][0])
     if k.startswith("num ") and len(k) == 5 and k[4].isdigit():
         return f"Num {k[4]}" if chip else k[4]
     if re.fullmatch(r"f\d{1,2}", k):
@@ -88,7 +89,7 @@ def key_label(k, chip=False):
 def key_full_name(k):
     k = canon_key(k)
     if k in _NAMES:
-        return _NAMES[k][1]
+        return tr(_NAMES[k][1])
     return key_label(k, chip=True)
 
 
@@ -148,6 +149,7 @@ class ComboCatcher(QObject):
     caught = Signal(list)
     progress = Signal(list)
     cancelled = Signal()
+    timed_out = Signal()          # довго нічого не натискали — клавіатуру повернуто системі
     _evt = Signal(str, bool)
 
     def __init__(self, parent=None, timeout_ms=20000):
@@ -160,7 +162,7 @@ class ComboCatcher(QObject):
         self._timeout = QTimer(self)
         self._timeout.setSingleShot(True)
         self._timeout.setInterval(timeout_ms)
-        self._timeout.timeout.connect(self.cancel)
+        self._timeout.timeout.connect(self._on_timeout)
 
     def start(self):
         if self.active:
@@ -190,6 +192,11 @@ class ComboCatcher(QObject):
         if self.active:
             self.stop()
             self.cancelled.emit()
+
+    def _on_timeout(self):
+        if self.active:
+            self.stop()
+            self.timed_out.emit()
 
     def _hook_cb(self, event):
         """Потік хука: лише перекладаємо подію в GUI-потік. False — клавіша не йде далі."""
@@ -511,7 +518,7 @@ def page_layouts(cyr=True, mouse=True):
         r, c = divmod(i, 4)
         p1.append(_k(f"f{i + 13}", 8 + c * 1.75, (0, 1.25, 2.25)[r], 1.75, 1))
     if mouse:
-        caps1.append(("Миша", QRectF(8, 3.3, 7, 0.9)))
+        caps1.append((tr("Миша"), QRectF(8, 3.3, 7, 0.9)))
         row1 = ("mouse_left", "mouse_middle", "mouse_right", "mouse_wheel_up")
         row2 = ("mouse_x1", "mouse_x2", None, "mouse_wheel_down")
         for c, k in enumerate(row1):
@@ -522,7 +529,7 @@ def page_layouts(cyr=True, mouse=True):
     return [(p0, [], (15.0, 6.25)), (p1, caps1, (15.0, 6.25))]
 
 
-PAGE_NAMES = ("Основні", "Навігація\nNum\nF13–F24\nМиша")
+PAGE_NAMES = (N_("Основні"), N_("Навігація\nNum\nF13–F24\nМиша"))
 
 
 class KeyboardView(QWidget):
@@ -534,8 +541,10 @@ class KeyboardView(QWidget):
     MAX_UNIT = 46.0
     MIN_FULL_UNIT = 27.0
 
-    def __init__(self, parent=None, cyrillic=True, mouse=True):
+    def __init__(self, parent=None, cyrillic=None, mouse=True):
         super().__init__(parent)
+        if cyrillic is None:
+            cyrillic = language() == "uk"     # дрібні українські літери на клавішах
         self.setMouseTracking(True)
         self.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Expanding)
         self.setCursor(QCursor(Qt.CursorShape.PointingHandCursor))
@@ -783,10 +792,10 @@ class VirtualKeyboardPanel(QFrame):
         ic.setPixmap(icons.pixmap("keyboard", 18, "#00e5ff"))
         ic.setStyleSheet("background: transparent; border: none;")
         head.addWidget(ic)
-        self.lbl_title = QLabel("Комбінація:")
+        self.lbl_title = QLabel(tr("Комбінація:"))
         self.lbl_title.setObjectName("vkbTitle")
         head.addWidget(self.lbl_title)
-        self.chips = KeyChips(placeholder="клацніть клавіші по черзі — напр. Ctrl, потім C", height=26)
+        self.chips = KeyChips(placeholder=tr("клацніть клавіші по черзі — напр. Ctrl, потім C"), height=26)
         self.chips.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Fixed)
         head.addWidget(self.chips, stretch=1)
 
@@ -801,12 +810,12 @@ class VirtualKeyboardPanel(QFrame):
         self.page_group = QButtonGroup(self)
         self.page_btns = []
         for i, t in enumerate(PAGE_NAMES):
-            b = QPushButton(t)
+            b = QPushButton(tr(t))
             b.setObjectName("vkbPage")
             b.setCheckable(True)
             b.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Expanding)
             b.setCursor(QCursor(Qt.CursorShape.PointingHandCursor))
-            b.setToolTip("Основні клавіші" if i == 0 else "Навігація, цифровий блок (Num), F13–F24 і кнопки миші")
+            b.setToolTip(tr("Основні клавіші") if i == 0 else tr("Навігація, цифровий блок (Num), F13–F24 і кнопки миші"))
             self.page_group.addButton(b, i)
             pb.addWidget(b)
             self.page_btns.append(b)
@@ -814,17 +823,17 @@ class VirtualKeyboardPanel(QFrame):
         self.page_group.idClicked.connect(self._on_page)
         self.page_box.hide()
 
-        self.btn_catch = QPushButton("З клавіатури")
+        self.btn_catch = QPushButton(tr("З клавіатури"))
         self.btn_catch.setObjectName("vkbTool")
         self.btn_catch.setIcon(icons.icon("keyboard", "#b8c0c5"))
         self.btn_catch.setFixedHeight(30)
         self.btn_catch.setCursor(QCursor(Qt.CursorShape.PointingHandCursor))
-        self.btn_catch.setToolTip("Натисніть комбінацію на своїй клавіатурі — вона з'явиться тут "
-                                  "(напр. Ctrl+Shift+S). Esc — скасувати.")
+        self.btn_catch.setToolTip(tr("Натисніть комбінацію на своїй клавіатурі — вона з'явиться тут "
+                                  "(напр. Ctrl+Shift+S). Esc — скасувати."))
         self.btn_catch.clicked.connect(self.toggle_catch)
         head.addWidget(self.btn_catch)
 
-        self.btn_clear = QPushButton("Очистити")
+        self.btn_clear = QPushButton(tr("Очистити"))
         self.btn_clear.setObjectName("vkbTool")
         self.btn_clear.setIcon(icons.icon("eraser", "#b8c0c5"))
         self.btn_clear.setFixedHeight(30)
@@ -839,7 +848,7 @@ class VirtualKeyboardPanel(QFrame):
         self.btn_close.setIconSize(QSize(14, 14))
         self.btn_close.setFixedSize(30, 30)
         self.btn_close.setCursor(QCursor(Qt.CursorShape.PointingHandCursor))
-        self.btn_close.setToolTip("Сховати клавіатуру")
+        self.btn_close.setToolTip(tr("Сховати клавіатуру"))
         self.btn_close.clicked.connect(self.closeRequested.emit)
         head.addWidget(self.btn_close)
         lay.addLayout(head)
@@ -860,6 +869,7 @@ class VirtualKeyboardPanel(QFrame):
         self.catcher.progress.connect(self._on_catch_progress)
         self.catcher.caught.connect(self._on_caught)
         self.catcher.cancelled.connect(self._end_catch)
+        self.catcher.timed_out.connect(self._end_catch)
         self._keys = []
 
     # ---------------------------------------------------------------- розмір
@@ -878,9 +888,9 @@ class VirtualKeyboardPanel(QFrame):
         if narrow != self._narrow:
             self._narrow = narrow
             self.lbl_title.setVisible(not narrow)
-            self.btn_catch.setText("" if narrow else "З клавіатури")
-            self.btn_clear.setText("" if narrow else "Очистити")
-            self.btn_clear.setToolTip("Очистити комбінацію" if narrow else "")
+            self.btn_catch.setText("" if narrow else tr("З клавіатури"))
+            self.btn_clear.setText("" if narrow else tr("Очистити"))
+            self.btn_clear.setToolTip(tr("Очистити комбінацію") if narrow else "")
             for b in (self.btn_catch, self.btn_clear):
                 if narrow:
                     b.setFixedWidth(34)
@@ -901,8 +911,8 @@ class VirtualKeyboardPanel(QFrame):
             return
         other = 1 - self.view.page()
         has = any(self.view.page_of(k) == other for k in self._keys)
-        self.page_btns[other].setText(("● " if has else "") + PAGE_NAMES[other])
-        self.page_btns[self.view.page()].setText(PAGE_NAMES[self.view.page()])
+        self.page_btns[other].setText(("• " if has else "") + tr(PAGE_NAMES[other]))
+        self.page_btns[self.view.page()].setText(tr(PAGE_NAMES[self.view.page()]))
 
     def _on_page(self, idx):
         self.view.set_page(idx)
@@ -922,7 +932,7 @@ class VirtualKeyboardPanel(QFrame):
             if self._narrow:
                 self.btn_catch.setMinimumWidth(0)
                 self.btn_catch.setMaximumWidth(16777215)
-            self.btn_catch.setText("Натисніть комбінацію…  Esc — скасувати")
+            self.btn_catch.setText(tr("Натисніть комбінацію…  Esc — скасувати"))
             self.btn_catch.setProperty("armed", "true")
             self.btn_catch.style().unpolish(self.btn_catch)
             self.btn_catch.style().polish(self.btn_catch)
@@ -936,7 +946,7 @@ class VirtualKeyboardPanel(QFrame):
         self.caught.emit(keys)
 
     def _end_catch(self):
-        self.btn_catch.setText("" if self._narrow else "З клавіатури")
+        self.btn_catch.setText("" if self._narrow else tr("З клавіатури"))
         if self._narrow:
             self.btn_catch.setFixedWidth(34)
         self.btn_catch.setProperty("armed", "false")

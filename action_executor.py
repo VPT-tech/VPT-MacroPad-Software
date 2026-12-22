@@ -9,21 +9,20 @@
 #     всередині win_hotkey(), а порядок натискань/відпускань зберігається (FIFO).
 #   * Запуск програм/URL/CMD — короткоживучі daemon-потоки, щоб повільний os.startfile()
 #     не затримував натискання клавіш.
-import os
 import json
 import time
 import queue
 import threading
 import ctypes
-import pyautogui
 
 from PySide6.QtCore import QObject, QTimer, Signal, Slot
 from comtypes import CLSCTX_ALL, CoInitialize
 from pycaw.pycaw import AudioUtilities, IAudioEndpointVolume
 from config import yt_command_for_action, yt_command_for_rotation
 import app_catalog
+from i18n import tr
 from utils import (win_key_event, win_hotkey, win_hotkey_down, win_hotkey_up,
-                   send_unicode_text, move_mouse_abs, set_monitor_brightness, get_monitor_brightness)
+                   send_unicode_text, move_mouse_abs, scroll_wheel, lock_workstation, set_monitor_brightness, get_monitor_brightness)
 
 BUTTON_IDS = frozenset([f"BTN_{i}" for i in range(1, 10)] + [f"ENC_{i}_SW" for i in range(1, 4)])
 ENC_IDS = frozenset(f"ENC_{i}" for i in range(1, 4))
@@ -213,7 +212,7 @@ class ActionExecutor(QObject):
         self.app.update_instant_vol("brightness", val)
         # OSD ще на екрані і показує "передбачене" значення — уточнюємо реальним
         if time.monotonic() < self._br_osd_until and abs(prev - val) > 0.005:
-            self.app.trigger_osd("volume", "Яскравість монітора", val, icon_text="brightness")
+            self.app.trigger_osd("volume", tr("Яскравість монітора"), val, icon_text="brightness")
 
     # ------------------------------------------------------------------ енкодери
     def _get_enc_accel_multiplier(self, base_enc):
@@ -245,11 +244,11 @@ class ActionExecutor(QObject):
             self.app.update_instant_vol("sys", new_vol)
             for _ in range(extra_steps):
                 self._inject(win_key_event, "volumeup" if is_r else "volumedown", "tap")
-            self.app.trigger_osd("volume", "Гучність системи", new_vol, icon_text="volume")
+            self.app.trigger_osd("volume", tr("Гучність системи"), new_vol, icon_text="volume")
 
         elif act == "ENC:SCROLL":
             if extra_steps > 0:
-                self._inject(pyautogui.scroll, -140 * extra_steps if is_r else 140 * extra_steps)
+                self._inject(scroll_wheel, -extra_steps if is_r else extra_steps)
 
         elif act == "ENC:BRIGHTNESS":
             step = 0.03 * accel * (1 if is_r else -1)
@@ -260,7 +259,7 @@ class ActionExecutor(QObject):
                 self._pending_br_delta += step
             self._br_event.set()
             self._br_osd_until = time.monotonic() + 1.5
-            self.app.trigger_osd("volume", "Яскравість монітора", new_br, icon_text="brightness")
+            self.app.trigger_osd("volume", tr("Яскравість монітора"), new_br, icon_text="brightness")
 
         elif act == "ENC:ZOOM":
             combo = "ctrl+=" if is_r else "ctrl+-"
@@ -297,7 +296,7 @@ class ActionExecutor(QObject):
             self._vol_event.set()
 
             clean_app = target.replace(".exe", "").capitalize()
-            self.app.trigger_osd("volume", f"Гучність: {clean_app}", new_vol, icon_text="mixer", app_exe=target)
+            self.app.trigger_osd("volume", tr("Гучність: {app}", app=clean_app), new_vol, icon_text="mixer", app_exe=target)
 
     def _handle_rotation(self, base_enc, is_r, hw, board_accel=None):
         rot_key = f"{base_enc}_R" if is_r else f"{base_enc}_L"
@@ -514,7 +513,7 @@ class ActionExecutor(QObject):
     def _show_sys_mute_osd(self):
         new_mute = not self.app.mute_states.get("sys", False)
         self.app.mute_states["sys"] = new_mute
-        self.app.trigger_osd("status", "Звук вимкнено" if new_mute else "Звук увімкнено",
+        self.app.trigger_osd("status", tr("Звук вимкнено") if new_mute else tr("Звук увімкнено"),
                              is_danger=new_mute, icon_text="volume-x" if new_mute else "volume")
 
     def _toggle_mic_mute(self):
@@ -530,7 +529,7 @@ class ActionExecutor(QObject):
             vc.SetMute(new_state, None)
             is_muted = (new_state == 1)
             self.app.mute_states["mic"] = is_muted
-            self.app.trigger_osd("status", "Мікрофон вимкнено" if is_muted else "Мікрофон увімкнено",
+            self.app.trigger_osd("status", tr("Мікрофон вимкнено") if is_muted else tr("Мікрофон увімкнено"),
                                  is_danger=is_muted, icon_text="mic-off" if is_muted else "mic")
         finally:
             e = d = i = vc = None
@@ -549,7 +548,7 @@ class ActionExecutor(QObject):
                     clean_app = target.replace(".exe", "").capitalize()
                     self.app.trigger_osd(
                         "status",
-                        f"{clean_app}: Звук вимкнено" if is_muted else f"{clean_app}: Звук увімкнено",
+                        tr("{app}: звук вимкнено", app=clean_app) if is_muted else tr("{app}: звук увімкнено", app=clean_app),
                         is_danger=is_muted,
                         icon_text="volume-x" if is_muted else "volume",
                         app_exe=target
@@ -677,7 +676,7 @@ class ActionExecutor(QObject):
             if code == "TASK": self._inject(win_hotkey, 'ctrl+shift+esc')
             elif code == "DESKTOP": self._inject(win_hotkey, 'win+d')
             elif code == "SNIP": self._inject(win_hotkey, 'win+shift+s')
-            elif code == "LOCK": self._inject(win_hotkey, 'win+l')
+            elif code == "LOCK": self._inject(lock_workstation)
             elif code == "SLEEP": self._launch(ctypes.windll.powrprof.SetSuspendState, False, False, False)
             elif code == "PROFILE_NEXT":
                 profiles = self.app.config.get("PROFILES", [])
@@ -729,7 +728,7 @@ class ActionExecutor(QObject):
             now = time.monotonic()
             if now - self._yt_warned_at > 3.0:
                 self._yt_warned_at = now
-                self.app.trigger_osd("status", "Розширення YouTube не підключене", is_danger=True, icon_text="youtube")
+                self.app.trigger_osd("status", tr("Розширення YouTube не підключене"), is_danger=True, icon_text="youtube")
 
     @staticmethod
     def _normalize_url(url):

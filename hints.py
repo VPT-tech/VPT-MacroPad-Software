@@ -21,6 +21,8 @@ from PySide6.QtGui import (QPainter, QPainterPath, QPolygonF, QColor, QPen, QLin
 from PySide6 import QtGui
 from PySide6.QtWidgets import QWidget, QLabel
 
+from i18n import tr, N_
+
 ACCENT = "#00e5ff"
 MUTED = "#8b95a1"
 DOT_TAP, DOT_DTAP, DOT_HOLD = "#ffffff", "#ffaa00", "#b366ff"
@@ -30,6 +32,14 @@ OK_COLOR, WARN_COLOR = "#3ddc84", "#ffaa00"
 # ------------------------------------------------------------------ форматування тексту
 def dot(color):
     return f"<span style='color:{color}'>●</span>"
+
+
+def muted_html(text):
+    return f"<span style='color:#888888'>{text}</span>"
+
+
+def error_html(text):
+    return f"<span style='color:#ff3366'>✕</span>&nbsp;{text}"
 
 
 def to_html(text):
@@ -327,59 +337,59 @@ class TooltipRouter(QObject):
 
 # ------------------------------------------------------------------ пояснення до дій
 ACTION_HINTS = {
-    "SYS:PROFILE_NEXT": "Перемикає на наступний профіль (після останнього — знову на перший).",
-    "SYS:PROFILE_PREV": "Перемикає на попередній профіль.",
-    "SYS:PROFILE_GOTO:": "Одразу вмикає профіль, який ви виберете зі списку.",
-    "SYS:PROFILE_HOLD:": "Поки кнопку тримаєте, діє інший профіль (вибирається зі списку) — як Shift на "
-                         "клавіатурі дає інші символи. Відпустили — повертається попередній.",
-    "ENC:MODE_TOGGLE": "Перемикає режим крутилки (напр. гучність → прокрутка → масштаб). Програма сама ставить це "
-                       "на утримання натискання крутилки, коли ви додаєте їй другий режим — правим кліком по її центру.",
-    "ENC:BRIGHTNESS": "Крутилка змінює яскравість монітора. З програмою — усіх моніторів (DDC/CI), "
-                      "без програми — клавішами яскравості (екран ноутбука).",
-    "ENC:SCROLL": "Крутилка прокручує сторінку чи документ під курсором.",
-    "ENC:ZOOM": "Крутилка збільшує та зменшує масштаб (Ctrl + / Ctrl −) у браузері й більшості програм.",
-    "ENC:TIMELINE": "Крутилка натискає ← / → — покадрова перемотка у відеоредакторах і плеєрах.",
-    "ENC:BRUSH": "Крутилка натискає [ / ] — розмір пензля у Photoshop, Krita тощо.",
-    "ENC:UNDO_REDO": "Поворот ліворуч — скасувати (Ctrl+Z), праворуч — повторити (Ctrl+Y).",
-    "SYS:TASK": "Відкриває диспетчер завдань (Ctrl+Shift+Esc).",
-    "SYS:DESKTOP": "Згортає всі вікна й показує робочий стіл (Win+D).",
-    "SYS:SNIP": "Знімок частини екрана — «Ножиці» (Win+Shift+S).",
-    "SYS:LOCK": "Блокує комп'ютер (Win+L).",
-    "SYS:SLEEP": "Переводить комп'ютер у режим сну.",
-    "MED:PLAY": "Пауза / відтворення в будь-якому плеєрі — як медіаклавіша на клавіатурі.",
-    "MED:NEXT": "Наступний трек у плеєрі.",
-    "MED:PREV": "Попередній трек у плеєрі.",
-    "ENC:VOL": "Крутилка змінює загальну гучність Windows.",
-    "MED:VOL_UP": "Гучність системи на крок вище.",
-    "MED:VOL_DOWN": "Гучність системи на крок нижче.",
-    "MED:MUTE": "Вмикає / вимикає звук системи. Коли звук вимкнено, кнопка на макеті позначається червоним.",
-    "MED:MIC_MUTE": "Вимикає / вмикає мікрофон для всіх програм (Discord, Zoom, Teams…). "
-                    "Стан видно на кнопці макета й в OSD.",
-    "EXT:YT_": "Керує відео YouTube у браузері. Потрібне розширення «VPT Pad — YouTube Control» "
-               "(кнопка «?» біля заголовка YouTube).",
-    "ENC:YT_": "Крутилка керує відео YouTube у браузері. Потрібне розширення «VPT Pad — YouTube Control».",
-    "ENC:APP:": "Крутилка змінює гучність лише вибраної програми (гри, Discord, браузера), не чіпаючи інші.",
-    "APP_MUTE:": "Вимикає / вмикає звук лише вибраної програми.",
-    "TEXT:": "Вводить збережений текст туди, де стоїть курсор (будь-якою мовою, з емодзі).",
-    "URL:": "Відкриває посилання в браузері за замовчуванням.",
-    "EXE:": "Запускає програму (через її ярлик, з усіма параметрами) або відкриває файл чи папку.",
-    "APP:": "Запускає програму з меню «Пуск» (зокрема з Microsoft Store).",
-    "CMD:": "Запускає програму командою Windows.",
-    "MULTI:": "Запускає всі програми й посилання групи по черзі, з вашими затримками.",
-    "MACRO:": "Виконує макрос — записану послідовність натискань і пауз (вкладка «Макроси»).",
+    "SYS:PROFILE_NEXT": N_("Перемикає на наступний профіль (після останнього — знову на перший)."),
+    "SYS:PROFILE_PREV": N_("Перемикає на попередній профіль."),
+    "SYS:PROFILE_GOTO:": N_("Одразу вмикає профіль, який ви виберете зі списку."),
+    "SYS:PROFILE_HOLD:": N_("Поки кнопку тримаєте, діє інший профіль (вибирається зі списку) — як Shift на "
+                         "клавіатурі дає інші символи. Відпустили — повертається попередній."),
+    "ENC:MODE_TOGGLE": N_("Перемикає режим крутилки (напр. гучність → прокрутка → масштаб). Програма сама ставить це "
+                       "на утримання натискання крутилки, коли ви додаєте їй другий режим — правим кліком по її центру."),
+    "ENC:BRIGHTNESS": N_("Крутилка змінює яскравість монітора. З програмою — усіх моніторів (DDC/CI), "
+                      "без програми — клавішами яскравості (екран ноутбука)."),
+    "ENC:SCROLL": N_("Крутилка прокручує сторінку чи документ під курсором."),
+    "ENC:ZOOM": N_("Крутилка збільшує та зменшує масштаб (Ctrl + / Ctrl −) у браузері й більшості програм."),
+    "ENC:TIMELINE": N_("Крутилка натискає ← / → — покадрова перемотка у відеоредакторах і плеєрах."),
+    "ENC:BRUSH": N_("Крутилка натискає [ / ] — розмір пензля у Photoshop, Krita тощо."),
+    "ENC:UNDO_REDO": N_("Поворот ліворуч — скасувати (Ctrl+Z), праворуч — повторити (Ctrl+Y)."),
+    "SYS:TASK": N_("Відкриває диспетчер завдань (Ctrl+Shift+Esc)."),
+    "SYS:DESKTOP": N_("Згортає всі вікна й показує робочий стіл (Win+D)."),
+    "SYS:SNIP": N_("Знімок частини екрана — «Ножиці» (Win+Shift+S)."),
+    "SYS:LOCK": N_("Блокує комп'ютер (Win+L)."),
+    "SYS:SLEEP": N_("Переводить комп'ютер у режим сну."),
+    "MED:PLAY": N_("Пауза / відтворення в будь-якому плеєрі — як медіаклавіша на клавіатурі."),
+    "MED:NEXT": N_("Наступний трек у плеєрі."),
+    "MED:PREV": N_("Попередній трек у плеєрі."),
+    "ENC:VOL": N_("Крутилка змінює загальну гучність Windows."),
+    "MED:VOL_UP": N_("Гучність системи на крок вище."),
+    "MED:VOL_DOWN": N_("Гучність системи на крок нижче."),
+    "MED:MUTE": N_("Вмикає / вимикає звук системи. Коли звук вимкнено, кнопка на макеті позначається червоним."),
+    "MED:MIC_MUTE": N_("Вимикає / вмикає мікрофон для всіх програм (Discord, Zoom, Teams…). "
+                    "Стан видно на кнопці макета й в OSD."),
+    "EXT:YT_": N_("Керує відео YouTube у браузері. Потрібне розширення «VPT Pad — YouTube Control» "
+               "(кнопка «?» біля заголовка YouTube)."),
+    "ENC:YT_": N_("Крутилка керує відео YouTube у браузері. Потрібне розширення «VPT Pad — YouTube Control»."),
+    "ENC:APP:": N_("Крутилка змінює гучність лише вибраної програми (гри, Discord, браузера), не чіпаючи інші."),
+    "APP_MUTE:": N_("Вимикає / вмикає звук лише вибраної програми."),
+    "TEXT:": N_("Вводить збережений текст туди, де стоїть курсор (будь-якою мовою, з емодзі)."),
+    "URL:": N_("Відкриває посилання в браузері за замовчуванням."),
+    "EXE:": N_("Запускає програму (через її ярлик, з усіма параметрами) або відкриває файл чи папку."),
+    "APP:": N_("Запускає програму з меню «Пуск» (зокрема з Microsoft Store)."),
+    "CMD:": N_("Запускає програму командою Windows."),
+    "MULTI:": N_("Запускає всі програми й посилання групи по черзі, з вашими затримками."),
+    "MACRO:": N_("Виконує макрос — записану послідовність натискань і пауз (вкладка «Макроси»)."),
 }
 
 
 def _hint_for(act):
     if act in ACTION_HINTS:
-        return ACTION_HINTS[act]
+        return tr(ACTION_HINTS[act])
     for key, text in ACTION_HINTS.items():
         if key.endswith(":") or key.endswith("_"):
             if act.startswith(key):
-                return text
+                return tr(text)
     if act.startswith("HOTKEY:"):
-        combo = act.split(":", 1)[1]
-        return f"Натискає {html.escape(combo.upper())}."
+        from keyboard_view import combo_label
+        return tr("Натискає {keys}.", keys=html.escape(combo_label(act.split(":", 1)[1])))
     return ""
 
 
@@ -404,32 +414,39 @@ def _macro_preview(raw):
         import macro_editor
         data = macro_editor.load_macro(raw or "{}")
     except Exception:
-        return ACTION_HINTS["MACRO:"]
+        return tr(ACTION_HINTS["MACRO:"])
     steps = [e for e in data["events"] if e.get("type") != "delay"]
     if not steps:
-        return "Макрос поки порожній — відкрийте редактор (олівець), щоб записати дії."
+        return tr("Макрос поки порожній — відкрийте редактор (олівець), щоб записати дії.")
     parts = [html.escape(macro_editor.describe_step(e)) for e in steps[:4]]
-    more = f" … (ще {len(steps) - 4})" if len(steps) > 4 else ""
-    mode = {"One Shot": "один раз", "Repeat while held": "повторюється, поки тримаєте",
-            "Toggle": "повтор вмикається й вимикається натисканням"}.get(data["mode"], "")
-    return f"{' → '.join(parts)}{more}<br>Режим: {mode}."
+    text = " → ".join(parts)
+    if len(steps) > 4:
+        text += " … " + tr("(ще {n})", n=len(steps) - 4)
+    mode = {"One Shot": tr("один раз"), "Repeat while held": tr("повторюється, поки тримаєте"),
+            "Toggle": tr("повтор вмикається й вимикається натисканням")}.get(data["mode"], "")
+    return text + "<br>" + tr("Режим: {mode}.", mode=mode)
 
 
 def availability_line(act, macros_cfg=None):
     if works_without_app(act, macros_cfg):
-        return f"{dot(OK_COLOR)} Працює і без програми — зберігається в пам'яті макропада"
-    return f"{dot(WARN_COLOR)} Потрібна запущена програма VPT | Pad"
+        return f"{dot(OK_COLOR)} " + tr("Працює і без програми — зберігається в пам'яті макропада")
+    return f"{dot(WARN_COLOR)} " + tr("Потрібна запущена програма VPT | Pad")
 
 
 def action_hint(act, title="", macros_cfg=None):
     """HTML-пояснення до дії для підказки у списках дій."""
     if not act or act == "NONE":
         return ""
-    footer = "Клік — вибрати · можна перетягнути на кнопку макета"
+    footer = tr("Клік — вибрати · можна перетягнути на кнопку макета")
     lines = [_hint_for(act)]
+    if act.startswith("TEXT:"):
+        full = act.split(":", 1)[1]           # у списку й на кнопці текст скорочено — тут видно весь
+        full = full if len(full) <= 400 else full[:400] + "…"
+        title = ""
+        lines.insert(0, "<b>" + html.escape(full).replace("\n", "<br>") + "</b>")
     if act.startswith("MACRO:") and macros_cfg is not None:
         lines = [_macro_preview(macros_cfg.get(act.split(":", 1)[1]))]
     if act.startswith("ENC:") and act != "ENC:MODE_TOGGLE":
-        lines.append("Дія для обертання — ставиться в центр крутилки")
+        lines.append(tr("Дія для обертання — ставиться в центр крутилки"))
     lines.append(availability_line(act, macros_cfg))
     return hint_html(html.escape(title) if title else "", lines, footer)

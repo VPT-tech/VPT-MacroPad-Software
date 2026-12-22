@@ -8,6 +8,8 @@ import types
 import tempfile
 
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
+# Тести перевіряють українські тексти; англійські — tests/test_i18n.py
+os.environ.setdefault("VPT_PAD_LANG", "uk")
 # Конфіг програми пишеться в %APPDATA% — у тестах це тимчасова тека, а не домашній каталог
 os.environ["APPDATA"] = tempfile.mkdtemp(prefix="vpt_test_appdata_")
 

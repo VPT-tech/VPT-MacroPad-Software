@@ -8,11 +8,12 @@
 import os
 
 from PySide6.QtCore import Qt, QThread, Signal, QSize, QTimer, QFileInfo, QItemSelectionModel
-from PySide6.QtGui import QCursor, QIcon
+from PySide6.QtGui import QCursor
 from PySide6.QtWidgets import (QDialog, QVBoxLayout, QHBoxLayout, QLabel, QLineEdit, QListWidget,
                                QListWidgetItem, QPushButton, QFileDialog, QAbstractItemView, QFileIconProvider)
 
 import app_catalog
+from i18n import tr, plural
 import icons
 import win_icons
 from config import ACCENT, BG_MAIN, TEXT_MAIN, TEXT_SUB
@@ -70,9 +71,10 @@ def shutdown_loader(timeout_ms=3000):
         _loader.wait(timeout_ms)
 
 
-def pick_file(parent, title="Виберіть файл", folder=False, start_dir=None):
+def pick_file(parent, title=None, folder=False, start_dir=None):
     """Звичайний провідник Windows. Ярлики (.lnk) повертаються як є — з їхніми параметрами
     (інакше для Claude, Discord тощо зберігся б Update.exe без параметрів запуску)."""
+    title = title or tr("Виберіть файл")
     if folder:
         path = QFileDialog.getExistingDirectory(
             parent, title, start_dir or _default_dir(True),
@@ -80,7 +82,7 @@ def pick_file(parent, title="Виберіть файл", folder=False, start_dir
     else:
         path, _ = QFileDialog.getOpenFileName(
             parent, title, start_dir or _default_dir(False),
-            "Програми та ярлики (*.exe *.lnk *.bat *.cmd *.appref-ms);;Усі файли (*)",
+            tr("Програми та ярлики (*.exe *.lnk *.bat *.cmd *.appref-ms);;Усі файли (*)"),
             options=QFileDialog.Option.DontResolveSymlinks)
     return os.path.normpath(path) if path else ""
 
@@ -96,9 +98,9 @@ def _default_dir(folder):
 
 
 class AppPickerDialog(QDialog):
-    def __init__(self, parent=None, multi=True, title="Вибір програми", icon_provider=None, menu_dirs=None):
+    def __init__(self, parent=None, multi=True, title=None, icon_provider=None, menu_dirs=None):
         super().__init__(parent)
-        self.setWindowTitle(title)
+        self.setWindowTitle(title or tr("Вибір програми"))
         self.resize(520, 620)
         self.setMinimumSize(420, 420)
         self.multi = multi
@@ -119,17 +121,17 @@ class AppPickerDialog(QDialog):
         lay.setContentsMargins(18, 16, 18, 16)
         lay.setSpacing(10)
 
-        head = QLabel("Виберіть програму" + ("" if not multi else " (можна кілька)"))
+        head = QLabel(tr("Виберіть програму (можна кілька)") if multi else tr("Виберіть програму"))
         head.setStyleSheet("font-size: 16px; font-weight: bold;")
         lay.addWidget(head)
-        sub = QLabel("Усі програми з меню «Пуск», зокрема з Microsoft Store. "
-                     + ("Кілька — з Ctrl або Shift." if multi else ""))
+        sub = QLabel(tr("Усі програми з меню «Пуск», зокрема з Microsoft Store.")
+                     + (" " + tr("Кілька — з Ctrl або Shift.") if multi else ""))
         sub.setWordWrap(True)
         sub.setStyleSheet(f"color: {TEXT_SUB}; font-size: 12px;")
         lay.addWidget(sub)
 
         self.search = QLineEdit()
-        self.search.setPlaceholderText("Пошук програми…")
+        self.search.setPlaceholderText(tr("Пошук програми…"))
         self.search.setClearButtonEnabled(True)
         self.search.textChanged.connect(self.apply_filter)
         self.search.returnPressed.connect(self._accept_first_visible)
@@ -149,18 +151,18 @@ class AppPickerDialog(QDialog):
         lay.addWidget(self.lbl_status)
 
         row = QHBoxLayout()
-        self.btn_file = QPushButton("Інший файл…")
+        self.btn_file = QPushButton(tr("Інший файл…"))
         self.btn_file.setIcon(icons.icon("folder", ICON_MUTED))
-        self.btn_file.setToolTip("Портативна програма, файл чи ярлик, якого немає в меню «Пуск»")
+        self.btn_file.setToolTip(tr("Портативна програма, файл чи ярлик, якого немає в меню «Пуск»"))
         self.btn_file.setCursor(QCursor(Qt.CursorShape.PointingHandCursor))
         self.btn_file.clicked.connect(self._pick_other_file)
         row.addWidget(self.btn_file)
         row.addStretch()
-        btn_cancel = QPushButton("Скасувати")
+        btn_cancel = QPushButton(tr("Скасувати"))
         btn_cancel.setCursor(QCursor(Qt.CursorShape.PointingHandCursor))
         btn_cancel.clicked.connect(self.reject)
         row.addWidget(btn_cancel)
-        self.btn_ok = QPushButton("Додати")
+        self.btn_ok = QPushButton(tr("Додати"))
         self.btn_ok.setCursor(QCursor(Qt.CursorShape.PointingHandCursor))
         self.btn_ok.setDefault(True)
         self.btn_ok.setStyleSheet(f"QPushButton {{ background: {ACCENT}; color: #061014; border: none; }}"
@@ -177,7 +179,7 @@ class AppPickerDialog(QDialog):
             self.set_entries(self.entries)
             loader = _start_store_loader()
             if loader is not None:
-                self.lbl_status.setText("Завантажуємо програми з Microsoft Store…")
+                self.lbl_status.setText(tr("Завантажуємо програми з Microsoft Store…"))
                 loader.loaded.connect(self._on_store_loaded)
         self._update_buttons()
         self.search.setFocus()
@@ -192,7 +194,7 @@ class AppPickerDialog(QDialog):
         for e in entries:
             it = QListWidgetItem(generic, e.name)
             it.setData(ROLE_ENTRY, e)
-            it.setToolTip(e.path or "Microsoft Store / меню «Пуск»")
+            it.setToolTip(e.path or tr("Microsoft Store / меню «Пуск»"))
             self.list.addItem(it)
             if e.action in selected:
                 it.setSelected(True)
@@ -247,17 +249,17 @@ class AppPickerDialog(QDialog):
     def _update_status(self):
         visible = sum(1 for i in range(self.list.count()) if not self.list.item(i).isHidden())
         loading = _store_cache["apps"] is None and _loader is not None and _loader.isRunning()
-        msg = f"Програм: {visible}"
+        msg = plural("programs", visible)
         if loading:
-            msg += " · завантажуємо програми з Microsoft Store…"
+            msg += " · " + tr("завантажуємо програми з Microsoft Store…")
         elif self.list.count() and visible == 0:
-            msg = "Нічого не знайдено. Немає в списку? «Інший файл…»"
+            msg = tr("Нічого не знайдено. Немає в списку? «Інший файл…»")
         self.lbl_status.setText(msg)
 
     def _update_buttons(self):
         n = len(self.list.selectedItems())
         self.btn_ok.setEnabled(n > 0)
-        self.btn_ok.setText(f"Додати ({n})" if n > 1 else "Додати")
+        self.btn_ok.setText(tr("Додати ({n})", n=n) if n > 1 else tr("Додати"))
 
     def _accept_first_visible(self):
         if not self.list.selectedItems():
@@ -273,7 +275,7 @@ class AppPickerDialog(QDialog):
             self.accept()
 
     def _pick_other_file(self):
-        path = pick_file(self, "Виберіть програму або ярлик")
+        path = pick_file(self, tr("Виберіть програму або ярлик"))
         if path:
             self._extra = [app_catalog.AppEntry(app_catalog.display_name(f"EXE:{path}"), f"EXE:{path}", path, "file")]
             self.accept()

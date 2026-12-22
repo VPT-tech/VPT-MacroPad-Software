@@ -2,6 +2,7 @@
 import gc
 import os
 import json
+import logging
 import math
 import time
 import threading
@@ -9,11 +10,12 @@ import serial
 import serial.tools.list_ports
 import asyncio
 import websockets
-import ctypes
 from PySide6.QtCore import QThread, Signal
 from comtypes import CoInitialize, CoUninitialize
 from pycaw.pycaw import AudioUtilities
-from utils import get_app_path, get_foreground_exe
+from utils import get_app_path, get_foreground_pid, get_process_exe_name
+
+log = logging.getLogger("vpt")
 
 # Версія протоколу, яку запитує програма (прошивка відповідає PROTO_OK:<n>:FW=<версія>).
 # v2: прошивка позначає апаратно виконані події суфіксом ":HW".
@@ -127,8 +129,11 @@ class WebSocketServerThread(QThread):
                 self.server = server
                 while self.is_running:
                     await asyncio.sleep(0.2)
+        except OSError as e:
+            # Порт зайнятий (інша копія програми чи стороння) — без цього запису YouTube «мовчки» не працював
+            log.warning("YouTube extension server not started on port %s: %s", self.port, e)
         except Exception:
-            pass
+            log.warning("YouTube extension server stopped", exc_info=True)
 
     def run(self):
         try:
@@ -277,13 +282,20 @@ class AudioScannerThread(QThread):
 class SerialThread(QThread):
     # (рядок події, версія протоколу, на якій її отримано)
     macro_signal = Signal(str, int)
-    status_signal = Signal(str, str)
+    # стан зв'язку: "connected" | "disconnected" | "busy" (порт плати зайняла інша програма)
+    status_signal = Signal(str)
     # (підключено, версія протоколу, версія прошивки, причина останнього ресету плати: "" | "WDT",
     #  можливості плати v3: {"P": профілів у пам'яті, "M": байт макросів, "C": активний профіль})
     link_signal = Signal(bool, int, str, str, object)
 
     # Службові відповіді прошивки, які не є подіями кнопок
     _CONTROL_PREFIXES = ("PONG_VPT_MACROPAD", "EEPROM_SAVED", "CFG_SAVED", "PROTO_OK:")
+
+    # Скільки чекати на байти з порту за один прохід: дані приходять одразу (без опитування
+    # кожні 5 мс), а черга команд на плату перевіряється не рідше ніж раз на 20 мс
+    READ_TIMEOUT = 0.02
+    # Чужий RP2040 (не відповів на PING) — не «пінгуємо» його щоразу
+    FOREIGN_RETRY_SEC = 10.0
 
     def __init__(self):
         super().__init__()
@@ -296,6 +308,7 @@ class SerialThread(QThread):
         self.fw_version = ""
         self.reset_reason = ""
         self.caps = {}
+        self._skip_until = {}
 
     @property
     def is_connected(self):
@@ -409,6 +422,7 @@ class SerialThread(QThread):
         last_rx_or_ping = 0.0
         awaiting_pong = False
         ping_sent_at = 0.0
+        rx = b""
 
         while self.is_running:
             if self._force_reconnect and conn:
@@ -425,18 +439,26 @@ class SerialThread(QThread):
                 ports = list(serial.tools.list_ports.comports())
                 # Спершу порти з нашою назвою продукту, потім інші RP2040
                 ports.sort(key=lambda p: 0 if (p.product and "VPT MacroPad" in p.product) else 1)
+                busy = False
                 for port in ports:
                     is_vpt = bool(port.product and "VPT MacroPad" in port.product)
                     is_rp2040 = (port.vid == 0x2E8A)
                     if not (is_vpt or is_rp2040):
                         continue
+                    if not is_vpt and time.monotonic() < self._skip_until.get(port.device, 0.0):
+                        continue
                     try:
                         c, proto, fw, rst, caps, early = self._handshake(port.device)
-                    except Exception:
+                    except Exception as e:
+                        if "PermissionError" in repr(e) or "Access is denied" in str(e):
+                            busy = True
                         continue
                     if c is None:
+                        self._skip_until[port.device] = time.monotonic() + self.FOREIGN_RETRY_SEC
                         continue
                     conn = c
+                    conn.timeout = self.READ_TIMEOUT
+                    rx = b""
                     self.proto = proto
                     self.fw_version = fw
                     self.reset_reason = rst
@@ -446,13 +468,13 @@ class SerialThread(QThread):
                     self.clear_queue()
                     self._connected = True
                     self.link_signal.emit(True, proto, fw, rst, dict(caps))
-                    self.status_signal.emit("<font color='#00ff66'>●</font> Підключено", "#00ff66")
+                    self.status_signal.emit("connected")
                     for line in early:
                         self.macro_signal.emit(line, proto)
                     break
 
                 if not conn:
-                    self.status_signal.emit("<font color='#ff3366'>●</font> Відключено", "#ff3366")
+                    self.status_signal.emit("busy" if busy else "disconnected")
                     for _ in range(15):
                         if not self.is_running or self._force_reconnect:
                             break
@@ -494,16 +516,18 @@ class SerialThread(QThread):
                 continue
 
             try:
-                if conn.in_waiting > 0:
-                    line = conn.readline(256)
-                    if line:
-                        last_rx_or_ping = time.time()
-                        awaiting_pong = False
+                data = conn.read(max(1, conn.in_waiting))     # чекає на дані до READ_TIMEOUT
+                if data:
+                    last_rx_or_ping = time.time()
+                    awaiting_pong = False
+                    rx += data
+                    while b"\n" in rx:
+                        line, rx = rx.split(b"\n", 1)
                         msg = line.decode('utf-8', errors='ignore').strip()
                         if msg and not msg.startswith(self._CONTROL_PREFIXES):
                             self.macro_signal.emit(msg, self.proto)
-                else:
-                    time.sleep(0.005)
+                    if len(rx) > 1024:
+                        rx = b""        # сміття без кінця рядка — не накопичуємо
             except Exception:
                 self._set_disconnected(conn)
                 conn = None
@@ -537,9 +561,22 @@ class MutePollerThread(QThread):
     def __init__(self):
         super().__init__()
         self.is_running = True
+        # Чи є в профілях дії мікшера (гучність / мут окремої програми). Без них перебирати
+        # аудіосесії всіх програм щосекунди немає сенсу — це найдорожча частина опитування.
+        self.apps_needed = True
+        self._pid_names = {}
 
     def stop(self):
         self.is_running = False
+
+    def _session_exe(self, session):
+        """Ім'я .exe аудіосесії; ім'я процесу запам'ятовується (раніше — відкривали процес щосекунди)."""
+        pid = session.ProcessId
+        if not pid:
+            return ""
+        if pid not in self._pid_names:
+            self._pid_names[pid] = session.Process.name().lower() if session.Process else ""
+        return self._pid_names[pid]
 
     @staticmethod
     def _open_endpoint(enumerator, flow, role, iface, clsctx):
@@ -587,17 +624,23 @@ class MutePollerThread(QThread):
                         sys_mute["mic"] = (vc_mic.GetMute() != 0)
                         sys_vol["mic"] = round(vc_mic.GetMasterVolumeLevelScalar(), 3)
 
-                    sessions = AudioUtilities.GetAllSessions()
-                    for s in sessions:
-                        try:
-                            if s and s.Process and s.Process.name():
-                                name = s.Process.name().lower()
-                                apps_mute[name] = (s.SimpleAudioVolume.GetMute() != 0)
-                                apps_vol[name] = round(s.SimpleAudioVolume.GetMasterVolume(), 3)
-                        except Exception:
-                            pass
-                    s = None
-                    sessions = None
+                    if self.apps_needed:
+                        s = None
+                        sessions = AudioUtilities.GetAllSessions()
+                        pids = set()
+                        for s in sessions:
+                            try:
+                                name = self._session_exe(s)
+                                pids.add(s.ProcessId)
+                                if name:
+                                    apps_mute[name] = (s.SimpleAudioVolume.GetMute() != 0)
+                                    apps_vol[name] = round(s.SimpleAudioVolume.GetMasterVolume(), 3)
+                            except Exception:
+                                pass
+                        for pid in [p for p in self._pid_names if p not in pids]:
+                            del self._pid_names[pid]       # процес завершився — PID може дістатись іншому
+                        s = None
+                        sessions = None
 
                 except Exception:
                     vc = None
@@ -635,16 +678,20 @@ class ActiveWindowThread(QThread):
 
     def run(self):
         own_pid = os.getpid()
-        last_app = ""
+        last_app, last_pid = "", 0
 
         while self.is_running:
             try:
-                exe, pid = get_foreground_exe()
+                pid = get_foreground_pid()
                 # Власне вікно налаштувань ігноруємо: інакше при відкритті програми
                 # з Photoshop профіль одразу "відкочувався" на базовий.
-                if exe and pid != own_pid and exe != last_app:
-                    last_app = exe
-                    self.app_changed.emit(exe)
+                # Процес відкриваємо лише коли змінилось активне вікно, а не двічі на секунду.
+                if pid and pid != own_pid and pid != last_pid:
+                    exe = get_process_exe_name(pid)
+                    last_pid = pid
+                    if exe and exe != last_app:
+                        last_app = exe
+                        self.app_changed.emit(exe)
             except Exception:
                 pass
             for _ in range(5):

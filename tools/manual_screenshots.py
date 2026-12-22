@@ -207,7 +207,7 @@ def main():
     save(pm, "main_annotated")
 
     # 2. Призначення дії: кнопка -> дія -> «Призначити»
-    w.switch_tab("Клавіатура")
+    w.switch_tab("keyboard")
     pump(100)
     w.select_pad("BTN_2")
     act_btn = next(b for b in w.all_action_btns if b.val == "HOTKEY:ctrl+c")
@@ -245,7 +245,7 @@ def main():
     save(encoder_zones(w.ui_pad_btns["ENC_1"]), "encoder_zones")
 
     # 6. Smart Dial: меню центру енкодера
-    w.switch_tab("Система")
+    w.switch_tab("system")
     pump(80)
     scroll_btn = next(b for b in w.all_action_btns if b.val == "ENC:SCROLL")
     scroll_btn.click()
@@ -280,7 +280,7 @@ def main():
         inner = w.stacked.currentWidget().widget()
         save(inner.grab(QRect(0, 0, inner.width(), inner.sizeHint().height())), name)
     # YouTube (розгорнутий) і мікшер — окремими блоками
-    w.switch_tab("Медіа")
+    w.switch_tab("media")
     yt = w.action_groups["youtube"]
     yt.set_expanded(True)
     pump(200)
@@ -290,7 +290,7 @@ def main():
     pump(80)
 
     # 9. Віртуальна клавіатура — повна (звичайне вікно) і на дві сторінки (мінімальне вікно)
-    w.switch_tab("Клавіатура")
+    w.switch_tab("keyboard")
     w.resize(1200, 750)
     pump(200)
     w.toggle_vkb()
@@ -309,7 +309,7 @@ def main():
     rp = widget_rect(w, w.right_panel)
 
     # 10. Редактор макросу і крок «Клавіші»
-    w.switch_tab("Макроси")
+    w.switch_tab("macros")
     pump(100)
     w.resize(1200, 640)            # нижче вікно — у списку кроків без порожнього низу
     w.open_macro_editor("Відповідь на лист")
@@ -333,7 +333,7 @@ def main():
     rp = widget_rect(w, w.right_panel)
 
     # 11. Редактор групи мульти-запуску
-    w.switch_tab("Запуск")
+    w.switch_tab("launch")
     pump(100)
     w.edit_multi_group("Робочий ранок")
     pump(600)
@@ -345,7 +345,7 @@ def main():
     save(app_picker_shot(), "app_picker")
 
     # 12. Меню профілю + розгорнута назва
-    w.switch_tab("Система")
+    w.switch_tab("system")
     pf = w.ui_profiles[0]
     pr = widget_rect(w, w.profiles_scroll)
     pm = grab_popup_after(400, lambda: pf.show_menu(pf.mapToGlobal(QPoint(0, 20))), w,

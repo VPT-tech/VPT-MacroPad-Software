@@ -7,6 +7,8 @@
 """
 from urllib.parse import urlsplit
 
+from i18n import tr, N_
+
 # Іконка за дією (точний збіг або префікс ...:)
 _ICONS = {
     "MED:PLAY": "play-pause", "MED:NEXT": "next", "MED:PREV": "prev",
@@ -24,11 +26,11 @@ _ICONS = {
 
 # Коротші назви, ніж у списках (кнопка — 90 px)
 _SHORT = {
-    "MED:PLAY": "Пауза / пуск", "MED:MUTE": "Без звуку", "MED:MIC_MUTE": "Мікрофон",
-    "SYS:DESKTOP": "Робочий стіл", "SYS:LOCK": "Блокування", "SYS:SLEEP": "Сон",
-    "SYS:TASK": "Диспетчер завдань", "SYS:SNIP": "Знімок екрана",
-    "ENC:MODE_TOGGLE": "Режим крутилки", "HOTKEY:mouse_middle": "Середня кнопка",
-    "HOTKEY:alt+tab": "Alt+Tab", "HOTKEY:win+e": "Провідник",
+    "MED:PLAY": N_("Пауза / пуск"), "MED:MUTE": N_("Без звуку"), "MED:MIC_MUTE": N_("Мікрофон"),
+    "SYS:DESKTOP": N_("Робочий стіл"), "SYS:LOCK": N_("Блокування"), "SYS:SLEEP": N_("Сон"),
+    "SYS:TASK": N_("Диспетчер завдань"), "SYS:SNIP": N_("Знімок екрана"),
+    "ENC:MODE_TOGGLE": N_("Режим крутилки"), "HOTKEY:mouse_middle": N_("Середня кнопка"),
+    "HOTKEY:alt+tab": "Alt+Tab", "HOTKEY:win+e": N_("Провідник"),
 }
 
 
@@ -45,13 +47,8 @@ def icon_name(act):
 
 
 def _pretty_combo(combo):
-    from keyboard_view import key_label
-    parts = []
-    for k in combo.split("+"):
-        k = k.strip()
-        if not k:
-            continue
-        parts.append(key_label(k, chip=True))
+    from keyboard_view import key_label, combo_keys
+    parts = [key_label(k, chip=True) for k in combo_keys(combo)]
     joined = "+".join(parts)
     # довгі комбінації — з пробілами, щоб переносились на другий рядок
     return (" + ".join(parts) if len(joined) > 10 else joined) or combo
@@ -62,7 +59,7 @@ def caption(act, get_fname, launch_label=None, profile_name=None):
     if not act or act == "NONE":
         return ""
     if act in _SHORT:
-        return _SHORT[act]
+        return tr(_SHORT[act])
     kind = act.split(":", 1)[0]
     value = act.split(":", 1)[1] if ":" in act else ""
     if act.startswith(("SYS:PROFILE_GOTO:", "SYS:PROFILE_HOLD:")) and profile_name:
@@ -77,7 +74,8 @@ def caption(act, get_fname, launch_label=None, profile_name=None):
         return name if name not in (value.upper(), combo_label(value)) else _pretty_combo(value)
     if kind == "EXT":
         name = get_fname(act)
-        return name.replace("Ютуб: ", "").replace("с)", " с)").replace("(", "").replace(")", "")
+        name = name.split(": ", 1)[-1]          # «YouTube: вперед 10 с» — марка вже в іконці
+        return name[:1].upper() + name[1:]
     if kind == "URL":
         try:
             host = urlsplit(value if "://" in value else "https://" + value).netloc or value

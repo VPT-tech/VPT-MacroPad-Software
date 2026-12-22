@@ -80,7 +80,7 @@ def test_dial_actions_are_marked(window):
 
 def test_shortcut_is_shown_in_hint_not_in_name(window):
     b = _btn(window, "HOTKEY:ctrl+c")
-    assert b.text() == "Копіювати" and "CTRL+C" in b.vpt_hint().upper()
+    assert b.text() == "Копіювати" and "Ctrl + C" in b.vpt_hint()
     assert "Win+L" in _btn(window, "SYS:LOCK").vpt_hint()
 
 

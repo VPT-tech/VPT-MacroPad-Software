@@ -4,10 +4,7 @@ import glob
 import subprocess
 import time
 import ctypes
-import pyautogui
 from config import APP_PATH_CACHE, VK_MAP, split_hotkey_tokens
-
-pyautogui.PAUSE = 0
 
 PUL = ctypes.POINTER(ctypes.c_ulong)
 _WMI_BRIGHTNESS_SUPPORTED = True
@@ -55,7 +52,7 @@ def send_vk(vk, press=True, force_extended=False):
     scan = ctypes.windll.user32.MapVirtualKeyA(vk, 0)
     flags = 0
     extended_keys = {
-        0x21, 0x22, 0x23, 0x24, 0x25, 0x26, 0x27, 0x28, 0x2D, 0x2E, 0x5B, 0x5C, 0xA3, 0xA5,
+        0x21, 0x22, 0x23, 0x24, 0x25, 0x26, 0x27, 0x28, 0x2D, 0x2E, 0x5B, 0x5C, 0x5D, 0xA3, 0xA5,
         0xAD, 0xAE, 0xAF, 0xB0, 0xB1, 0xB2, 0xB3, 0x6F
     }
 
@@ -77,6 +74,18 @@ def send_mouse_input(flags, data=0):
     ii_.mi = MouseInput(0, 0, ctypes.c_ulong(data_ulong), ctypes.c_ulong(flags), 0, extra)
     x = Input(ctypes.c_ulong(0), ii_)
     ctypes.windll.user32.SendInput(1, ctypes.pointer(x), ctypes.sizeof(x))
+
+def scroll_wheel(notches):
+    """Прокрутка коліщатком: >0 — вгору. Стандартний крок (120), як у звичайної миші.
+    Не через pyautogui: там прокрутка не працює, коли курсор стоїть у куті екрана (fail-safe)."""
+    if notches:
+        send_mouse_input(0x0800, 120 * int(notches))
+
+
+def lock_workstation():
+    """Блокування ПК. Win+L, надіслане програмою, Windows ігнорує (на відміну від клавіш самої плати)."""
+    ctypes.windll.user32.LockWorkStation()
+
 
 def win_key_event(key_name, event_type="tap"):
     key_name = key_name.lower().strip()
@@ -118,6 +127,10 @@ def win_key_event(key_name, event_type="tap"):
         if event_type in ("tap", "release"): send_vk(vk, False, force_extended=is_num_enter)
     else:
         try:
+            # Лише для клавіш, яких немає в нашій таблиці. Бібліотека важка — завантажуємо за потреби,
+            # а не під час старту програми.
+            import pyautogui
+            pyautogui.PAUSE = 0
             if event_type == "tap": pyautogui.press(key_name)
             elif event_type == "press": pyautogui.keyDown(key_name)
             elif event_type == "release": pyautogui.keyUp(key_name)
@@ -262,21 +275,19 @@ def get_process_exe_name(pid):
     path = get_process_path_by_pid(pid)
     return os.path.basename(path).lower() if path else ""
 
-def get_foreground_exe():
-    """Повертає (ім'я .exe у нижньому регістрі, pid) активного вікна або ("", 0)."""
+def get_foreground_pid():
+    """PID активного вікна або 0 (дешево — без відкриття процесу)."""
     try:
         import ctypes.wintypes as wt
         _, user32 = _winapi()
     except Exception:
-        return "", 0
+        return 0
     hwnd = user32.GetForegroundWindow()
     if not hwnd:
-        return "", 0
+        return 0
     pid = wt.DWORD(0)
     user32.GetWindowThreadProcessId(hwnd, ctypes.byref(pid))
-    if not pid.value:
-        return "", 0
-    return get_process_exe_name(pid.value), pid.value
+    return pid.value
 
 def get_app_path(app_name, pid=None):
     if app_name in APP_PATH_CACHE and APP_PATH_CACHE[app_name]:

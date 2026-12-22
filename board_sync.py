@@ -163,9 +163,9 @@ def profile_to_board_specs(prof, macro_ids=None):
     specs = {}
     for bid in HW_BUTTON_IDS:
         enc_index = int(bid[4]) - 1 if bid.startswith("ENC_") else 0
-        tr = profile_button_triggers(prof, bid)
+        trig = profile_button_triggers(prof, bid)
         for slot_key, slot_name in HW_SLOTS:
-            specs[f"{bid}:{slot_name}"] = action_to_board_spec(tr[slot_key], macro_ids, enc_index)
+            specs[f"{bid}:{slot_name}"] = action_to_board_spec(trig[slot_key], macro_ids, enc_index)
     counts = {}
     for i in range(1, 4):
         base = f"ENC_{i}"

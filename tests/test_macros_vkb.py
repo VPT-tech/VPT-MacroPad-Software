@@ -113,7 +113,7 @@ def test_combo_catcher_collects_keys_until_all_released(qapp):
 # ====================================================================== панель клавіатури у вікні
 def test_vkb_panel_has_no_scroll_areas_and_fits_window(window, qapp):
     assert not window.vkb_panel.findChildren(QScrollArea)
-    window.switch_tab("Клавіатура")
+    window.switch_tab("keyboard")
     for size in ((1000, 650), (1200, 750), (1920, 1040)):
         window.resize(*size)
         window.set_vkb_visible(True)

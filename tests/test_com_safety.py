@@ -58,7 +58,8 @@ class Iface:
 def _forbid_cast(monkeypatch, module):
     def boom(*a, **k):
         raise AssertionError("ctypes.cast на COM-вказівнику — подвійний Release()")
-    monkeypatch.setattr(module.ctypes, "cast", boom)
+    import ctypes
+    monkeypatch.setattr(ctypes, "cast", boom)     # модуль спільний — діє й на перевірений файл
 
 
 def test_endpoint_is_opened_with_query_interface(monkeypatch):

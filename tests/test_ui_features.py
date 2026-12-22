@@ -67,9 +67,8 @@ def test_first_close_explains_tray_once(window, qapp):
 def test_reset_button_moved_to_settings(window):
     from widgets import SettingsDialog
     assert not hasattr(window, "btn_reset")
-    SettingsDialog.check_autostart = lambda self: False
     d = SettingsDialog(window)
-    assert d.btn_reset.text().startswith("Скинути призначення")
+    assert d.btn_reset.text().startswith("Очистити призначення")
     assert d.btn_flash.isEnabled() is False      # плата не підключена
     d.close()
 
@@ -188,7 +187,6 @@ def test_settings_standalone_profile_and_defaults(window, monkeypatch):
     from PySide6.QtWidgets import QMessageBox
     from widgets import SettingsDialog
     w = window
-    SettingsDialog.check_autostart = lambda self: False
     d = SettingsDialog(w)
     # типово плата стартує з останнього вибраного профілю
     assert d.combo_standalone.count() == len(w.config["PROFILES"]) + 1

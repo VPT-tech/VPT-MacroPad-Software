@@ -8,6 +8,7 @@ import requests
 import json
 from PySide6.QtCore import QThread, Signal
 from config import CONFIG_FILE
+from i18n import tr
 
 # === НАЛАШТУВАННЯ ===
 CURRENT_VERSION = "v1.0.1" 
@@ -106,9 +107,9 @@ def inspect_uf2(path, max_bytes=8 * 1024 * 1024):
     try:
         size = os.path.getsize(path)
         if size == 0 or size % 512 != 0:
-            return False, "розмір файлу не кратний 512 байтам"
+            return False, tr("розмір файлу не кратний 512 байтам")
         if size > max_bytes:
-            return False, "файл завеликий для прошивки"
+            return False, tr("файл завеликий для прошивки")
         with open(path, "rb") as f:
             data = f.read()
     except OSError as e:
@@ -119,17 +120,17 @@ def inspect_uf2(path, max_bytes=8 * 1024 * 1024):
         m0, m1, flags, addr, psize, block_no, num_blocks, family = struct.unpack_from("<8I", data, i)
         (m_end,) = struct.unpack_from("<I", data, i + 508)
         if m0 != UF2_MAGIC_START0 or m1 != UF2_MAGIC_START1 or m_end != UF2_MAGIC_END:
-            return False, "це не файл UF2"
+            return False, tr("це не файл UF2")
         if not (flags & UF2_FLAG_FAMILY_ID) or family != UF2_FAMILY_RP2040:
-            return False, "прошивка не для RP2040"
+            return False, tr("прошивка не для RP2040")
         if psize > 476 or not (0x10000000 <= addr < 0x11000000):
-            return False, "некоректний блок UF2"
+            return False, tr("некоректний блок UF2")
         if total is None:
             total = num_blocks
         if num_blocks != total or block_no != i // 512:
-            return False, "пошкоджена послідовність блоків"
+            return False, tr("пошкоджена послідовність блоків")
     if total != len(data) // 512:
-        return False, "файл обрізаний"
+        return False, tr("файл обрізаний")
     return True, total
 
 
@@ -161,37 +162,58 @@ def get_latest_release_data():
     except Exception:
         return {}
 
+def cleanup_old_downloads(folder, max_age_sec=86400):
+    """Прибирає інсталятори минулих оновлень із %TEMP% (раніше накопичувались назавжди)."""
+    try:
+        for name in os.listdir(folder):
+            path = os.path.join(folder, name)
+            if name.startswith(("setup_", "firmware_")) and os.path.isfile(path) \
+                    and time.time() - os.path.getmtime(path) > max_age_sec:
+                os.remove(path)
+    except OSError:
+        pass
+
+
 class CheckUpdateThread(QThread):
     update_found_signal = Signal(str)
+    # підсумок перевірки: "newer" | "latest" | "error" і версія на сервері (для кнопки в налаштуваннях)
+    checked_signal = Signal(str, str)
 
     def run(self):
+        state, version = "error", ""
         try:
             response = get_latest_release_data()
             if response and "tag_name" in response:
-                latest_version = response["tag_name"]
-                if parse_version(latest_version) > parse_version(CURRENT_VERSION):
-                    self.update_found_signal.emit(latest_version)
+                version = str(response["tag_name"])
+                state = "latest"
+                if parse_version(version) > parse_version(CURRENT_VERSION):
+                    state = "newer"
+                    self.update_found_signal.emit(version)
         except Exception:
-            pass 
+            pass
+        self.checked_signal.emit(state, version)
 
 class UpdaterThread(QThread):
     status_signal = Signal(str)
-    update_ready_signal = Signal(str, str) 
+    failed_signal = Signal(str)              # оновлення не вийшло: причина (кнопка знову стає активною)
+    update_ready_signal = Signal(str, str)
     
     def run(self):
         try:
-            self.status_signal.emit("Пошук оновлень...")
+            self.status_signal.emit(tr("Пошук оновлень…"))
             response = get_latest_release_data()
             
             if not response or "tag_name" not in response:
-                self.status_signal.emit("Сервер оновлень недоступний")
+                self._fail(tr("Сервер оновлень недоступний"))
                 return
 
             latest_version = response["tag_name"]
-            self.status_signal.emit(f"Завантаження {latest_version}...")
+            self.status_signal.emit(tr("Завантаження {version}…", version=latest_version))
             
             temp_dir = os.path.join(os.environ.get("TEMP", os.path.expanduser("~")), "MacroPadUpdate")
             os.makedirs(temp_dir, exist_ok=True)
+            cleanup_old_downloads(temp_dir)
+            self._version = latest_version
 
             safe_ver = re.sub(r"[^0-9A-Za-z._-]", "_", str(latest_version))
             unique_id = str(int(time.time()))
@@ -227,20 +249,24 @@ class UpdaterThread(QThread):
                     integrity_error = True
 
             if integrity_error and not (exe_downloaded or uf2_downloaded):
-                self.status_signal.emit("Помилка перевірки цілісності")
+                self._fail(tr("Помилка перевірки цілісності"))
                 return
 
             if exe_downloaded or uf2_downloaded:
-                self.status_signal.emit("Готово до оновлення!")
+                self.status_signal.emit(tr("Готово до оновлення!"))
                 self.update_ready_signal.emit(
                     exe_path if exe_downloaded else "", 
                     uf2_path if uf2_downloaded else ""
                 )
             else:
-                self.status_signal.emit("Файли оновлення не знайдено")
+                self._fail(tr("Файли оновлення не знайдено"))
             
         except Exception:
-            self.status_signal.emit("Помилка завантаження.")
+            self._fail(tr("Помилка завантаження"))
+
+    def _fail(self, text):
+        self.status_signal.emit(text)
+        self.failed_signal.emit(text)
 
     def fetch_checksums(self, assets):
         """Необов'язковий файл контрольних сум у релізі (якщо GitHub не надав digest)."""
@@ -287,10 +313,18 @@ class UpdaterThread(QThread):
         try:
             r = requests.get(url, stream=True, headers=HEADERS, timeout=15)
             r.raise_for_status()
+            total = int(r.headers.get("Content-Length") or 0)
+            done, last_pct = 0, -1
             with open(dest, 'wb') as f:
                 for chunk in r.iter_content(chunk_size=65536):
                     if chunk:
                         f.write(chunk)
+                        done += len(chunk)
+                        pct = done * 100 // total if total else -1
+                        if pct != last_pct and total > 1 << 20:      # відсотки — лише для великих файлів
+                            last_pct = pct
+                            self.status_signal.emit(tr("Завантаження {version}… {pct}%",
+                                                       version=getattr(self, "_version", ""), pct=pct))
             return os.path.exists(dest) and os.path.getsize(dest) > 0
         except Exception:
             return False

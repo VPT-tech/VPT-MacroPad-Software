@@ -12,6 +12,7 @@ from PySide6.QtGui import QPainter, QPainterPath, QColor, QPen, QCursor
 from PySide6.QtWidgets import QWidget, QLabel, QPushButton, QVBoxLayout, QHBoxLayout, QSizePolicy
 
 import icons
+from i18n import tr
 from hints import bubble_path, paint_bubble, dot, DOT_TAP, DOT_DTAP, DOT_HOLD
 
 CARD_W = 340
@@ -37,53 +38,53 @@ def build_steps(app):
         return list(app.tab_btns.values()) + [app.stacked]
 
     return [
-        TourStep("Ласкаво просимо до VPT | Pad",
-                 "За хвилину покажемо головне: де вибирати дії, як призначити їх на кнопки й крутилки "
+        TourStep(tr("Ласкаво просимо до VPT | Pad"),
+                 tr("За хвилину покажемо головне: де вибирати дії, як призначити їх на кнопки й крутилки "
                  "та як працюють профілі.<br><br>Повернутися до підказок можна будь-коли — кнопка "
-                 "<b>«?»</b> поруч із налаштуваннями. Там же — повна інструкція з картинками."),
-        TourStep("Ваш макропад",
-                 "9 кнопок і 3 крутилки — розташовані так само, як на пристрої. "
+                 "<b>«?»</b> поруч із налаштуваннями. Там же — повна інструкція з картинками.")),
+        TourStep(tr("Ваш макропад"),
+                 tr("9 кнопок і 3 крутилки — розташовані так само, як на пристрої. "
                  "На кожній кнопці видно, що на ній призначено; у центрі крутилки — її поточний режим. "
                  "<b>Клікніть кнопку</b>, щоб вибрати її для налаштування, а <b>наведіть курсор</b> — "
                  "побачите всі її дії.<br><br>Точки в кутку кнопки: "
-                 f"{dot(DOT_TAP)} клік, {dot(DOT_DTAP)} подвійний клік, {dot(DOT_HOLD)} утримання.",
+                 "{tap} клік, {dtap} подвійний клік, {hold} утримання.", tap=dot(DOT_TAP), dtap=dot(DOT_DTAP), hold=dot(DOT_HOLD)),
                  pad_buttons, side="left"),
-        TourStep("Крутилка має чотири зони",
-                 "<b>Верхня дуга</b> — натискання на крутилку.<br>"
+        TourStep(tr("Крутилка має чотири зони"),
+                 tr("<b>Верхня дуга</b> — натискання на крутилку.<br>"
                  "<b>Ліва й права зони</b> — дія на кожен крок повороту ліворуч / праворуч.<br>"
                  "<b>Центр</b> — що робить сама крутилка: гучність, прокрутка, яскравість тощо.<br><br>"
-                 "Наведіть курсор на зону — підказка скаже, що це за зона і що на ній призначено.",
+                 "Наведіть курсор на зону — підказка скаже, що це за зона і що на ній призначено."),
                  lambda: [app.ui_pad_btns.get("ENC_1")], side="left"),
-        TourStep("Бібліотека дій",
-                 "Дії згруповані за вкладками: <b>Система, Медіа, Клавіатура, Запуск, Макроси</b>. "
+        TourStep(tr("Бібліотека дій"),
+                 tr("Дії згруповані за вкладками: <b>Система, Медіа, Клавіатура, Запуск, Макроси</b>. "
                  "Клікніть дію, щоб вибрати її, — або просто <b>перетягніть її мишею</b> на кнопку макета.<br><br>"
                  "Дії зі значком <b>крутилки</b> праворуч — для обертання: їх ставлять у центр крутилки.<br><br>"
-                 "Наведіть курсор на дію — підказка пояснить, що вона робить і чи працює без програми.",
+                 "Наведіть курсор на дію — підказка пояснить, що вона робить і чи працює без програми."),
                  library, side="right"),
-        TourStep("Клік, подвійний клік, утримання",
-                 "Одна кнопка (або натискання крутилки) може виконувати до трьох різних дій. Спершу виберіть тут, на що "
-                 "реагувати, а потім — саму дію.",
+        TourStep(tr("Клік, подвійний клік, утримання"),
+                 tr("Одна кнопка (або натискання крутилки) може виконувати до трьох різних дій. Спершу виберіть тут, на що "
+                 "реагувати, а потім — саму дію."),
                  lambda: [app.trigger_selector_widget], side="right"),
-        TourStep("Збережіть призначення",
-                 "Коли вибрано кнопку й дію, натисніть <b>«Призначити»</b> — і кнопка одразу почне працювати.<br><br>"
-                 "Щоб прибрати дію, клікніть кнопку макета <b>правою кнопкою миші</b> → «Видалити призначення».",
+        TourStep(tr("Збережіть призначення"),
+                 tr("Коли вибрано кнопку й дію, натисніть <b>«Призначити»</b> — і кнопка одразу почне працювати.<br><br>"
+                 "Щоб прибрати дію, клікніть кнопку макета <b>правою кнопкою миші</b> → «Видалити призначення»."),
                  lambda: [app.btn_assign], side="right"),
-        TourStep("Профілі",
-                 "Профіль — окремий набір призначень, напр. для ігор, монтажу чи роботи. "
+        TourStep(tr("Профілі"),
+                 tr("Профіль — окремий набір призначень, напр. для ігор, монтажу чи роботи. "
                  "Клік — увімкнути профіль, <b>«+»</b> — створити новий.<br><br>"
                  "<b>Правий клік</b> по профілю відкриває меню: перейменувати, прив'язати до програми (.exe) "
-                 "для автоперемикання, дублювати, експорт / імпорт, готові пресети.",
+                 "для автоперемикання, дублювати, експорт / імпорт, готові набори."),
                  profiles, side="left"),
-        TourStep("Підключення і пам'ять макропада",
-                 "Тут видно, чи підключено макропад. Налаштування автоматично записуються в його пам'ять "
+        TourStep(tr("Підключення і пам'ять макропада"),
+                 tr("Тут видно, чи підключено макропад. Налаштування автоматично записуються в його пам'ять "
                  "(до 8 профілів), тож клавіші, медіа, перемикання профілів і прості макроси працюють "
-                 "навіть без запущеної програми.",
+                 "навіть без запущеної програми."),
                  lambda: [app.lbl_status], side="bottom"),
-        TourStep("Налаштування і довідка",
-                 "<b>Шестерня</b> — налаштування: автозапуск разом з Windows, екранний індикатор (OSD), "
+        TourStep(tr("Налаштування і довідка"),
+                 tr("<b>Шестерня</b> — налаштування: автозапуск разом з Windows, екранний індикатор (OSD), "
                  "автоперемикання профілів, з якого профілю стартує макропад, оновлення прошивки.<br><br>"
                  "<b>Знак питання</b> — довідка: ці підказки ще раз і повна інструкція з картинками "
-                 "та відповідями на часті питання.",
+                 "та відповідями на часті питання."),
                  lambda: [app.btn_settings, getattr(app, "btn_main_help", None)], side="right"),
     ]
 
@@ -147,7 +148,7 @@ class GuidedTour(QWidget):
         self.btn_close = QPushButton("")
         self.btn_close.setIcon(icons.icon("close", "#8b95a1"))
         self.btn_close.setFixedSize(24, 24)
-        self.btn_close.setToolTip("Закрити підказки (Esc)")
+        self.btn_close.setToolTip(tr("Закрити підказки (Esc)"))
         self.btn_close.setStyleSheet("QPushButton { border: none; background: transparent; padding: 0; border-radius: 4px; }"
                                      "QPushButton:hover { background: #2a2f36; }")
         self.btn_close.clicked.connect(lambda: self.finish(False))
@@ -169,18 +170,18 @@ class GuidedTour(QWidget):
 
         bottom = QHBoxLayout()
         bottom.setSpacing(8)
-        self.btn_skip = self._button("Пропустити", "link")
+        self.btn_skip = self._button(tr("Пропустити"), "link")
         self.btn_skip.clicked.connect(lambda: self.finish(False))
         bottom.addWidget(self.btn_skip)
         bottom.addStretch()
-        self.btn_manual = self._button("Інструкція", "ghost")
+        self.btn_manual = self._button(tr("Інструкція"), "ghost")
         self.btn_manual.setIcon(icons.icon("document", "#d6d6d6"))
         self.btn_manual.clicked.connect(self._open_manual)
         bottom.addWidget(self.btn_manual)
-        self.btn_back = self._button("Назад", "ghost")
+        self.btn_back = self._button(tr("Назад"), "ghost")
         self.btn_back.clicked.connect(self.back)
         bottom.addWidget(self.btn_back)
-        self.btn_next = self._button("Далі", "primary")
+        self.btn_next = self._button(tr("Далі"), "primary")
         self.btn_next.clicked.connect(self.next)
         bottom.addWidget(self.btn_next)
         lay.addLayout(bottom)
@@ -220,13 +221,13 @@ class GuidedTour(QWidget):
         self.index = max(0, min(index, len(self.steps) - 1))
         step = self.steps[self.index]
         last = self.index == len(self.steps) - 1
-        self.lbl_step.setText(f"Крок {self.index + 1} з {len(self.steps)}")
+        self.lbl_step.setText(tr("Крок {n} з {total}", n=self.index + 1, total=len(self.steps)))
         self.lbl_title.setText(step.title)
         self.lbl_body.setText(step.body)
         self.btn_back.setVisible(self.index > 0)
         self.btn_skip.setVisible(not last)
         self.btn_manual.setVisible(last)
-        self.btn_next.setText("Готово" if last else ("Почати" if self.index == 0 else "Далі"))
+        self.btn_next.setText(tr("Готово") if last else (tr("Почати") if self.index == 0 else tr("Далі")))
         self.relayout()
 
     def next(self):

@@ -1,28 +1,26 @@
 import os
-import json
-import time
+import html
 import math
-import keyboard
-import mouse
-import sys
-import subprocess
 import ctypes
 from PySide6.QtWidgets import (QWidget, QVBoxLayout, QHBoxLayout, QGridLayout, 
                              QPushButton, QLabel, QScrollArea, QFrame, 
                              QComboBox, QLineEdit, QMenu, QDialog, QSizePolicy, QInputDialog,
                              QWidgetAction, QCheckBox, QPlainTextEdit)
-from PySide6.QtCore import (Qt, Signal, QTimer, QVariantAnimation, QPropertyAnimation, 
+from PySide6.QtCore import (Qt, Signal, QTimer, QThread, QVariantAnimation, QPropertyAnimation, 
                             QEasingCurve, QPoint, QPointF, QSize, QRect, QRectF)
 from PySide6.QtGui import (QPainter, QPainterPath, QPolygonF, QColor, QPen, 
                            QCursor, QFont, QMouseEvent, QAction, QIcon)
 
-from PySide6.QtCore import QPoint, QPointF, QRectF, QVariantAnimation, QEasingCurve, Signal, Qt
 from PySide6.QtGui import QPainter, QColor, QPen, QFont, QRadialGradient, QLinearGradient, QCursor, QMouseEvent
 
 from config import ACCENT, TEXT_MAIN, TEXT_SUB, BTN_DANGER, BG_HOVER, BG_MAIN
+import hints
 import icons
+from i18n import tr, is_default_profile_name, LANGUAGES, language
 from icons import ICON_COLOR, ICON_MUTED, ICON_ACCENT, ICON_DANGER
 ASSETS_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "assets")
+# Лише файл: вбудовані data:-картинки таблиці стилів Qt не підтримують — галочки в налаштуваннях не було видно
+CHECKMARK_URL = os.path.join(ASSETS_DIR, "checkmark.svg").replace("\\", "/")
 
 class ProfileWidget(QFrame):
     clicked = Signal(int)
@@ -68,17 +66,29 @@ class ProfileWidget(QFrame):
         w = self.width()
         self.lbl_num.setGeometry(w - 40, 0, 40, 40)
 
-        default_prefix = f"Профіль {self.index + 1}"
-        name_clean = "Профіль" if self.name.strip() == default_prefix else self.name.strip()
-        if not name_clean:
-            name_clean = "Профіль"
-        self.lbl_name.setText(name_clean)
+        name = self.name.strip()
+        self.lbl_name.setText(tr("Профіль") if not name or is_default_profile_name(name) else name)
 
         if w <= 45:
             self.lbl_name.hide()
         else:
             self.lbl_name.show()
             self.lbl_name.setGeometry(0, 0, w - 25, 40)
+
+    def refresh_hint(self):
+        """Підказка: повна назва (на вузькій плашці вона обрізається), прив'язка і про меню."""
+        from board_sync import BOARD_MAX_PROFILES
+        profiles = self.main_app.config.get("PROFILES", [])
+        bind = profiles[self.index].get("app_bind", "") if self.index < len(profiles) else ""
+        lines = []
+        if bind:
+            lines.append(tr("Вмикається сам у програмі <b>{exe}</b>", exe=html.escape(bind)))
+        if self.index >= BOARD_MAX_PROFILES:
+            lines.append(tr("Працює лише з програмою: у пам'яті макропада зберігаються перші {n} профілів",
+                            n=BOARD_MAX_PROFILES))
+        self.setProperty("hintSide", "left")
+        self.setToolTip(hints.hint_html(f"{self.index + 1}. {html.escape(self.name)}", lines,
+                                        tr("Клік — увімкнути · правий клік — меню")))
 
     def set_active(self, state):
         self.is_active = state
@@ -119,25 +129,27 @@ class ProfileWidget(QFrame):
         
         dialog = AppBindDialog(current, self)
         if dialog.exec():
-            profiles[self.index]["app_bind"] = dialog.get_exe_name()
-            self.main_app.save_config()
+            self.main_app.bind_profile(self.index, dialog.get_exe_name())
 
     def show_menu(self, pos):
         from config import BUILTIN_PRESETS
         menu = QMenu(self)
-        a_bind = QAction(icons.icon("link", ICON_COLOR), "Прив'язати до .exe", self)
-        a_ren = QAction(icons.icon("rename", ICON_COLOR), "Перейменувати", self)
-        a_dup = QAction(icons.icon("copy", ICON_COLOR), "Дублювати профіль", self)
-        a_exp = QAction(icons.icon("export", ICON_COLOR), "Експорт профілю (.json)", self)
+        profiles = self.main_app.config.get("PROFILES", [])
+        bind = profiles[self.index].get("app_bind", "") if self.index < len(profiles) else ""
+        a_bind = QAction(icons.icon("link", ICON_ACCENT if bind else ICON_COLOR),
+                         tr("Прив'язано до {exe}…", exe=bind) if bind else tr("Прив'язати до програми (.exe)…"), menu)
+        a_ren = QAction(icons.icon("rename", ICON_COLOR), tr("Перейменувати…"), menu)
+        a_dup = QAction(icons.icon("copy", ICON_COLOR), tr("Дублювати профіль"), menu)
+        a_exp = QAction(icons.icon("export", ICON_COLOR), tr("Експорт профілю (.json)…"), menu)
 
-        preset_menu = menu.addMenu(icons.icon("sparkles", ICON_ACCENT), "Завантажити пресет...")
+        preset_menu = menu.addMenu(icons.icon("sparkles", ICON_ACCENT), tr("Завантажити готовий набір"))
         preset_actions = {}
         for p_name in BUILTIN_PRESETS.keys():
-            act_p = preset_menu.addAction(icons.icon("layers", ICON_MUTED), p_name)
+            act_p = preset_menu.addAction(icons.icon("layers", ICON_MUTED), tr(p_name))
             preset_actions[act_p] = p_name
 
-        a_clear = QAction(icons.icon("eraser", ICON_COLOR), "Очистити призначення", self)
-        a_del = QAction(icons.icon("trash", ICON_DANGER), "Видалити профіль", self)
+        a_clear = QAction(icons.icon("eraser", ICON_COLOR), tr("Очистити призначення"), menu)
+        a_del = QAction(icons.icon("trash", ICON_DANGER), tr("Видалити профіль"), menu)
         a_del.setObjectName("danger")
 
         menu.addAction(a_bind)
@@ -149,13 +161,14 @@ class ProfileWidget(QFrame):
         menu.addAction(a_clear)
         menu.addAction(a_del)
 
-        prof_count = len(self.main_app.config.get("PROFILES", [{"name": "Профіль 1"}]))
-        if prof_count <= 1:
-            a_del.setEnabled(False)
+        a_del.setEnabled(len(profiles) > 1)
 
         menu_size = menu.sizeHint()
         shifted_pos = QPoint(pos.x() - menu_size.width(), pos.y())
         action = menu.exec(shifted_pos)
+        menu.deleteLater()
+        if action is None:
+            return
         if action == a_ren:
             self.rename_profile()
         elif action == a_bind:
@@ -165,25 +178,31 @@ class ProfileWidget(QFrame):
         elif action == a_exp and hasattr(self.main_app, 'export_profile'):
             self.main_app.export_profile(self.index)
         elif action in preset_actions and hasattr(self.main_app, 'apply_preset_to_profile'):
-            self.main_app.apply_preset_to_profile(self.index, preset_actions[action])
+            used = self.index < len(profiles) and profiles[self.index].get("actions")
+            if not used or self.main_app.confirm(
+                    tr("Готовий набір"),
+                    tr("Замінити всі призначення профілю «{name}» набором «{preset}»?",
+                       name=self.name, preset=tr(preset_actions[action]))):
+                self.main_app.apply_preset_to_profile(self.index, preset_actions[action])
         elif action == a_clear and hasattr(self.main_app, 'clear_profile'):
-            if self.main_app.confirm("Очистити профіль",
-                                     f"Прибрати всі призначення з профілю «{self.name}»?\n\n"
-                                     "Перемикання профілів на кнопках залишиться."):
+            if self.main_app.confirm(tr("Очистити профіль"),
+                                     tr("Прибрати всі призначення з профілю «{name}»?\n\n"
+                                     "Перемикання профілів на кнопках залишиться.", name=self.name)):
                 self.main_app.clear_profile(self.index)
         elif action == a_del and hasattr(self.main_app, 'delete_profile'):
-            if self.main_app.confirm("Видалити профіль",
-                                     f"Видалити профіль «{self.name}»?\n\nЦю дію не можна скасувати. "
-                                     "Порада: спершу експортуйте його у файл."):
+            if self.main_app.confirm(tr("Видалити профіль"),
+                                     tr("Видалити профіль «{name}»?\n\nЦю дію не можна скасувати. "
+                                     "Порада: спершу експортуйте його у файл.", name=self.name)):
                 self.main_app.delete_profile(self.index)
 
     def rename_profile(self):
         from PySide6.QtWidgets import QInputDialog
-        text, ok = QInputDialog.getText(self, "Перейменувати", "Нова назва профілю:", text=self.name)
+        text, ok = QInputDialog.getText(self, tr("Перейменувати"), tr("Нова назва профілю:"), text=self.name)
         if ok and text.strip():
             self.name = text.strip()
             self.lbl_name.setText(self.name)
             if hasattr(self.main_app, 'rename_profile'): self.main_app.rename_profile(self.index, self.name)
+            self.refresh_hint()
 
 class ArrowWidget(QWidget):
     def __init__(self, parent=None):
@@ -240,16 +259,6 @@ class AnimatedComboBox(QComboBox):
         
     def wheelEvent(self, event):
         event.ignore()
-
-class NoScrollComboBox(QComboBox):
-    def wheelEvent(self, event):
-        event.ignore() 
-        
-    def __init__(self, *args, **kwargs):
-        super().__init__(*args, **kwargs)
-        self.setStyleSheet("""
-            QComboBox::down-arrow { image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23ffffff' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpolyline points='6 9 12 15 18 9'/%3E%3C/svg%3E"); width: 14px; height: 14px; }
-        """)
 
 class OSDOverlay(QWidget):
     """Спливаючий напівпрозорий Mini-HUD (OSD) поверх вікон та ігор."""
@@ -395,27 +404,73 @@ class OSDOverlay(QWidget):
                 p.drawText(QRectF(68, 12, 225, 50), Qt.AlignmentFlag.AlignVCenter | Qt.AlignmentFlag.AlignLeft, head)
         p.end()
 
-class ResetDialog(QDialog):
+class StatusDot(QWidget):
+    """Кругла позначка стану, намальована вектором. Символ «●» у підписі залежав від шрифту:
+    у Windows він брався із запасного шрифту і зверху обрізався."""
+
+    def __init__(self, color="#888888", size=10, parent=None):
+        super().__init__(parent)
+        self._color = QColor(color)
+        self._d = size
+        self._on = True
+        self.setFixedSize(size + 4, size + 4)          # запас під згладжування і м'яке світіння
+        self.setAttribute(Qt.WidgetAttribute.WA_TransparentForMouseEvents)
+
+    def color(self):
+        return self._color.name()
+
+    def set_color(self, color):
+        if QColor(color) != self._color:
+            self._color = QColor(color)
+            self.update()
+
+    def set_on(self, on):
+        if on != self._on:
+            self._on = on
+            self.update()
+
+    def toggle(self):
+        self.set_on(not self._on)
+
+    def paintEvent(self, event):
+        if not self._on:
+            return
+        p = QPainter(self)
+        p.setRenderHint(QPainter.RenderHint.Antialiasing)
+        c = QPointF(self.width() / 2.0, self.height() / 2.0)
+        p.setPen(Qt.PenStyle.NoPen)
+        halo = QColor(self._color)
+        halo.setAlpha(60)
+        p.setBrush(halo)
+        p.drawEllipse(c, self._d / 2.0 + 1.6, self._d / 2.0 + 1.6)
+        p.setBrush(self._color)
+        p.drawEllipse(c, self._d / 2.0, self._d / 2.0)
+        p.end()
+
+
+class StatusIndicator(QWidget):
+    """Стан зв'язку з макропадом у заголовку: кругла позначка + підпис."""
+
     def __init__(self, parent=None):
         super().__init__(parent)
-        self.setWindowTitle("Підтвердження")
-        self.setFixedSize(450, 180)
-        layout = QVBoxLayout(self)
-        lbl = QLabel("Ви впевнені, що хочете скинути всі \nпризначення кнопок поточного профілю?\n\nМакроси та збережені програми залишаться.")
-        lbl.setAlignment(Qt.AlignmentFlag.AlignCenter)
-        lbl.setFont(QFont("Arial", 12))
-        layout.addWidget(lbl)
-        h_lay = QHBoxLayout()
-        btn_yes = QPushButton("Так, скинути")
-        btn_yes.setStyleSheet(f"background-color: {BTN_DANGER}; border: none; color: white;")
-        btn_yes.setCursor(QCursor(Qt.CursorShape.PointingHandCursor))
-        btn_yes.clicked.connect(self.accept)
-        btn_no = QPushButton("Скасувати")
-        btn_no.setCursor(QCursor(Qt.CursorShape.PointingHandCursor))
-        btn_no.clicked.connect(self.reject)
-        h_lay.addWidget(btn_yes)
-        h_lay.addWidget(btn_no)
-        layout.addLayout(h_lay)
+        lay = QHBoxLayout(self)
+        lay.setContentsMargins(0, 0, 0, 0)
+        lay.setSpacing(6)
+        lay.addStretch()
+        self.dot = StatusDot("#888888", 10)
+        lay.addWidget(self.dot, alignment=Qt.AlignmentFlag.AlignVCenter)
+        self.label = QLabel()
+        self.label.setFont(QFont("Arial", 11, QFont.Weight.Bold))
+        lay.addWidget(self.label, alignment=Qt.AlignmentFlag.AlignVCenter)
+
+    def set_state(self, text, color):
+        self.dot.set_color(color)
+        if self.label.text() != text:
+            self.label.setText(text)
+
+    def text(self):
+        return self.label.text()
+
 
 class EncoderCompoundWidget(QWidget):
     leftClicked = Signal(str)
@@ -618,24 +673,39 @@ class EncoderCompoundWidget(QWidget):
             if event.button() == Qt.MouseButton.LeftButton:
                 self.leftClicked.emit(bid)
             elif event.button() == Qt.MouseButton.RightButton:
+                self.main_app.tooltip.hide_tip()
                 menu = QMenu(self)
                 add_mode_act = None
                 clear_modes_act = None
-                if part == "center" and self.main_app.staged_val and self.main_app.staged_val.startswith("ENC:"):
-                    add_mode_act = menu.addAction(icons.icon("plus", ICON_ACCENT), f"Додати «{self.main_app.staged_name}» як ще один режим")
                 if part == "center":
-                    clear_modes_act = menu.addAction(icons.icon("eraser", ICON_COLOR), "Очистити додаткові режими крутилки")
+                    modes = self.main_app.get_enc_modes(self.enc_base_id)
+                    staged = self.main_app.staged_val
+                    if is_rotation_action(staged) and staged not in modes:
+                        add_mode_act = menu.addAction(
+                            icons.icon("plus", ICON_ACCENT),
+                            tr("Додати «{name}» як ще один режим", name=self.main_app.staged_name))
+                    else:
+                        # інакше про кілька режимів крутилки не дізнатись: пункту просто не було
+                        hint = menu.addAction(icons.icon("plus", ICON_MUTED),
+                                              tr("Щоб додати режим — спершу виберіть дію зі значком крутилки"))
+                        hint.setEnabled(False)
+                    if len(modes) > 1:
+                        clear_modes_act = menu.addAction(icons.icon("eraser", ICON_COLOR),
+                                                         tr("Залишити лише один режим"))
                     menu.addSeparator()
-                del_act = QAction(icons.icon("trash", ICON_DANGER), "Видалити призначення", self)
-                del_act.setObjectName("danger")
-                menu.addAction(del_act)
+                clear_acts = self.main_app.fill_clear_actions(menu, bid)
                 action = menu.exec(event.globalPosition().toPoint())
-                if add_mode_act and action == add_mode_act:
-                    self.main_app.add_enc_smart_mode(self.enc_base_id, self.main_app.staged_val)
-                elif clear_modes_act and action == clear_modes_act:
+                menu.deleteLater()
+                if action is None:
+                    pass
+                elif action == add_mode_act:
+                    self.main_app.add_enc_smart_mode(self.enc_base_id, staged)
+                elif action == clear_modes_act:
                     self.main_app.clear_enc_smart_modes(self.enc_base_id)
-                elif action == del_act:
+                elif clear_acts.get(action) == "all":
                     self.rightClicked.emit(bid)
+                elif action in clear_acts:
+                    self.main_app.set_action(bid, "NONE", clear_acts[action])
         super().mousePressEvent(event)
 
     def _draw_curved_arrow(self, painter, is_left, color):
@@ -1132,7 +1202,7 @@ class DraggableActionButton(QPushButton):
 
         if part == "center":
             if not is_enc_action:
-                return False, {"center": BTN_DANGER, "outer": ACCENT}, "Центр крутилки — лише для дій зі значком крутилки"
+                return False, {"center": BTN_DANGER, "outer": ACCENT}, tr("Центр крутилки — лише для дій зі значком крутилки")
             return True, None, None
 
         elif part in ["left", "right"]:
@@ -1140,7 +1210,7 @@ class DraggableActionButton(QPushButton):
 
         elif part == "sw":
             if is_enc_action:
-                return False, {"outer": BTN_DANGER, "center": ACCENT}, "Натискання крутилки — для дій кнопок; дії зі значком крутилки ставте в центр"
+                return False, {"outer": BTN_DANGER, "center": ACCENT}, tr("Натискання крутилки — для дій кнопок; дії зі значком крутилки ставте в центр")
             return True, None, None
 
         return False, None, None
@@ -1175,16 +1245,15 @@ class DraggableActionButton(QPushButton):
                                 if pulse_targets:
                                     btn.trigger_pulse(pulse_targets)
                                 if err_msg and hasattr(self.main_app, 'tooltip'):
-                                    self.main_app.tooltip.show_for(btn, f"<span style='color:{BTN_DANGER}'>✕</span>&nbsp;{err_msg}", "top")
+                                    self.main_app.tooltip.show_for(btn, hints.error_html(err_msg), "top")
                                     QTimer.singleShot(2200, self.main_app.tooltip.hide_tip)
                             else:
                                 if hasattr(self.main_app, 'drag_overlay'):
                                     self.main_app.drag_overlay.end_drag_absorb(target_center)
                                 target_bid = btn._get_bid_by_part(part)
                                 val = self.main_app.resolve_action_value(self.val)
-                                if val:
-                                    self.main_app.set_action(target_bid, val)
-                                btn.trigger_drop_effect(part)
+                                if val and self.main_app.drop_action(target_bid, val):
+                                    btn.trigger_drop_effect(part)
                         else:
                             if hasattr(self.main_app, 'drag_overlay'):
                                 self.main_app.drag_overlay.end_drag_cancel()
@@ -1199,16 +1268,14 @@ class DraggableActionButton(QPushButton):
                             btn.trigger_pulse(BTN_DANGER)
                             if hasattr(self.main_app, 'tooltip'):
                                 self.main_app.tooltip.show_for(
-                                    btn, f"<span style='color:{BTN_DANGER}'>✕</span>&nbsp;Ця дія — для крутилки: "
-                                         "перетягніть її на центр крутилки", "top")
+                                    btn, hints.error_html(tr("Ця дія — для крутилки: перетягніть її на центр крутилки")), "top")
                                 QTimer.singleShot(2200, self.main_app.tooltip.hide_tip)
                         else:
                             if hasattr(self.main_app, 'drag_overlay'):
                                 self.main_app.drag_overlay.end_drag_absorb(target_center)
                             val = self.main_app.resolve_action_value(self.val)
-                            if val:
-                                self.main_app.set_action(bid, val)
-                            btn.trigger_drop_effect()
+                            if val and self.main_app.drop_action(bid, val):
+                                btn.trigger_drop_effect()
                     break
 
             if not target_hit:
@@ -1346,13 +1413,16 @@ class PadButton(QPushButton):
         if event.button() == Qt.MouseButton.LeftButton:
             self.leftClicked.emit(self.bid)
         elif event.button() == Qt.MouseButton.RightButton:
+            self.main_app.tooltip.hide_tip()
             menu = QMenu(self)
-            del_act = QAction(icons.icon("trash", ICON_DANGER), "Видалити призначення", self)
-            del_act.setObjectName("danger")
-            menu.addAction(del_act)
+            clear_acts = self.main_app.fill_clear_actions(menu, self.bid)
             action = menu.exec(event.globalPosition().toPoint())
-            if action == del_act:
+            menu.deleteLater()
+            slot = clear_acts.get(action) if action is not None else None
+            if slot == "all":
                 self.rightClicked.emit(self.bid)
+            elif slot:
+                self.main_app.set_action(self.bid, "NONE", slot)
         super().mousePressEvent(event)
 
     def _paint_label(self, p, triggers, is_muted=False):
@@ -1476,7 +1546,7 @@ class PadButton(QPushButton):
 
 class DelayLineEdit(QLineEdit):
     def __init__(self, val, main_app, parent=None):
-        super().__init__(str(val), parent)
+        super().__init__(f"{val:g}" if isinstance(val, (int, float)) else str(val), parent)
         self.main_app = main_app
         self.setFixedSize(38, 26)
         self.setAlignment(Qt.AlignmentFlag.AlignCenter)
@@ -1492,7 +1562,7 @@ class DelayLineEdit(QLineEdit):
 
     def _show_tooltip(self):
         pos = self.mapToGlobal(QPoint(self.width() // 2, 0))
-        self.main_app.tooltip.show_text("Затримка після запуску цієї програми (перед наступною)", pos, "top")
+        self.main_app.tooltip.show_text(tr("Затримка після запуску цієї програми (перед наступною)"), pos, "top")
 
     def leaveEvent(self, e):
         super().leaveEvent(e)
@@ -1519,9 +1589,21 @@ class MultiLaunchEditor(QFrame):
         header_lay = QHBoxLayout(self.header)
         header_lay.setContentsMargins(0, 0, 0, 0)
         
-        self.lbl_title = QLabel("")
-        self.lbl_title.setStyleSheet(f"color: {ACCENT}; font-weight: bold; font-size: 16px; border: none;")
-        self.lbl_title.setWordWrap(True)
+        titles = QVBoxLayout()
+        titles.setSpacing(0)
+        cap = QLabel(tr("Група запуску"))
+        cap.setStyleSheet(f"color: {TEXT_SUB}; font-size: 11px; border: none; padding-left: 5px;")
+        titles.addWidget(cap)
+        self.inp_name = QLineEdit()
+        self.inp_name.setMaxLength(40)
+        self.inp_name.setToolTip(tr("Назва групи — клацніть, щоб змінити"))
+        self.inp_name.setStyleSheet(
+            f"QLineEdit {{ color: {ACCENT}; font-weight: bold; font-size: 16px; background: transparent;"
+            " border: 1px solid transparent; border-radius: 6px; padding: 3px 4px; }"
+            "QLineEdit:hover { border: 1px solid #333; }"
+            f"QLineEdit:focus {{ border: 1px solid {ACCENT}; background: #0c0c0c; }}")
+        self.inp_name.editingFinished.connect(self._rename_from_field)
+        titles.addWidget(self.inp_name)
         
         btn_close = QPushButton("")
         btn_close.setIcon(icons.icon("close", ICON_COLOR, active=ICON_DANGER))
@@ -1531,8 +1613,9 @@ class MultiLaunchEditor(QFrame):
         btn_close.setCursor(QCursor(Qt.CursorShape.PointingHandCursor))
         btn_close.clicked.connect(self.hide_editor)
         
-        header_lay.addWidget(self.lbl_title, stretch=1)
-        header_lay.addWidget(btn_close)
+        btn_close.setToolTip(tr("Закрити — усі зміни вже збережено"))
+        header_lay.addLayout(titles, stretch=1)
+        header_lay.addWidget(btn_close, alignment=Qt.AlignmentFlag.AlignTop)
         layout.addWidget(self.header)
         
         self.scroll = QScrollArea()
@@ -1548,7 +1631,7 @@ class MultiLaunchEditor(QFrame):
         self.content_layout.setContentsMargins(0, 0, 0, 0)
         self.content_layout.setSpacing(8)
         
-        self.btn_add = QPushButton("Додати елемент")
+        self.btn_add = QPushButton(tr("Додати елемент"))
         self.btn_add.setIcon(icons.icon("plus", ICON_COLOR))
         self.btn_add.setIconSize(QSize(16, 16))
         self.btn_add.setFixedHeight(40)
@@ -1569,17 +1652,36 @@ class MultiLaunchEditor(QFrame):
         self.setMaximumWidth(val)
         self.main_app.update_dynamic_layout()
 
+    def _rename_from_field(self):
+        if self.current_group is None:
+            return
+        new = self.inp_name.text().strip()
+        if new == self.current_group:
+            return
+        ok, msg = self.main_app.rename_multi_group(self.current_group, new)
+        if ok:
+            self.current_group = new
+            self.main_app.update_multi_list()
+        else:
+            self.inp_name.setText(self.current_group)
+            if msg:
+                self.main_app.tooltip.show_for(self.inp_name, hints.error_html(html.escape(msg)), "bottom")
+                QTimer.singleShot(2600, self.main_app.tooltip.hide_tip)
+
     def load(self, name):
         self.current_group = name
-        self.lbl_title.setText(f"Група:\n{name}")
+        self.inp_name.setText(name)
         self.render()
-        if self.maximumWidth() == 0:
-            self.anim.setStartValue(0)
+        if self.maximumWidth() < 340:       # закрита або саме закривається
+            self.anim.stop()
+            self.anim.setStartValue(self.maximumWidth())
             self.anim.setEndValue(340)
             self.anim.start()
 
     def hide_editor(self):
-        if self.maximumWidth() > 0:
+        self._rename_from_field()
+        if self.maximumWidth() > 0 or self.current_group is not None:
+            self.anim.stop()
             self.anim.setStartValue(self.maximumWidth())
             self.anim.setEndValue(0)
             self.anim.start()
@@ -1597,14 +1699,12 @@ class MultiLaunchEditor(QFrame):
         items = self.main_app.config.get("MULTI_LAUNCH", {}).get(self.current_group, [])
         
         if not items:
-            lbl = QLabel("Тут поки порожньо.\nДодайте програми, папки чи сайти.")
+            lbl = QLabel(tr("Тут поки порожньо.\nДодайте програми, папки чи сайти."))
             lbl.setStyleSheet("color: #666; font-style: italic; border: none;")
             lbl.setAlignment(Qt.AlignmentFlag.AlignCenter)
             self.content_layout.addWidget(lbl)
             
         for i, item_data in enumerate(items):
-            from PySide6.QtCore import QFileInfo
-            import os
             
             if isinstance(item_data, str):
                 action_str = item_data
@@ -1631,10 +1731,10 @@ class MultiLaunchEditor(QFrame):
             lbl_icon.setAlignment(Qt.AlignmentFlag.AlignCenter)
             lbl_icon.setPixmap(self.main_app.launch_icon(action_str).pixmap(22, 22))
             if action_str.startswith("EXE:") and not os.path.exists(action_str.split(":", 1)[1]):
-                lbl_icon.setToolTip("Файл не знайдено — програму видалено або переміщено")
+                lbl_icon.setToolTip(tr("Файл не знайдено — програму видалено або переміщено"))
             else:
                 lbl_icon.setToolTip(action_str.split(":", 1)[1] if not action_str.startswith("APP:")
-                                    else "Програма з меню «Пуск»")
+                                    else tr("Програма з меню «Пуск»"))
 
             lbl_text = QLabel(val_clean)
             lbl_text.setStyleSheet("border: none; background: transparent; color: #ddd; font-weight: bold;")
@@ -1649,10 +1749,10 @@ class MultiLaunchEditor(QFrame):
                 def make_update_func(idx, inp_widget, current_act):
                     def _update():
                         try: 
-                            v = float(inp_widget.text().replace(',', '.'))
-                            if v < 0: v = 0.0
-                        except: v = 0.5
-                        inp_widget.setText(str(v)) 
+                            v = max(0.0, min(60.0, float(inp_widget.text().replace(',', '.'))))
+                        except ValueError:
+                            v = 0.5
+                        inp_widget.setText(f"{v:g}")
                         group = self.main_app.config["MULTI_LAUNCH"].get(self.current_group, [])
                         if 0 <= idx < len(group):
                             group[idx] = {"action": current_act, "delay": v}
@@ -1661,7 +1761,7 @@ class MultiLaunchEditor(QFrame):
                     
                 inp_delay.editingFinished.connect(make_update_func(i, inp_delay, action_str))
                 
-                lbl_sec = QLabel("с")
+                lbl_sec = QLabel(tr("с"))
                 lbl_sec.setStyleSheet("color: #777; font-size: 12px; background: transparent; border: none;")
             
             btn_del = QPushButton("")
@@ -1672,6 +1772,27 @@ class MultiLaunchEditor(QFrame):
             btn_del.setCursor(QCursor(Qt.CursorShape.PointingHandCursor))
             btn_del.clicked.connect(lambda checked, idx=i: QTimer.singleShot(50, lambda: self.delete_item(idx)))
             
+            # порядок запуску: стрілки вгору / вниз
+            if len(items) > 1:
+                order = QVBoxLayout()
+                order.setContentsMargins(0, 0, 0, 0)
+                order.setSpacing(0)
+                for delta, icon_name, tip in ((-1, "chevron-up", tr("Запускати раніше")),
+                                              (1, "chevron-down", tr("Запускати пізніше"))):
+                    ob = QPushButton("")
+                    ob.setIcon(icons.icon(icon_name, ICON_MUTED, active=ICON_ACCENT, disabled="#2c2c2c"))
+                    ob.setIconSize(QSize(12, 12))
+                    ob.setFixedSize(18, 16)
+                    ob.setToolTip(tip)
+                    ob.setStyleSheet("QPushButton { background: transparent; border: none; padding: 0; border-radius: 3px; }"
+                                     "QPushButton:hover { background: #262626; }")
+                    ob.setCursor(QCursor(Qt.CursorShape.PointingHandCursor))
+                    ob.setEnabled(0 <= i + delta < len(items))
+                    ob.clicked.connect(lambda checked=False, idx=i, d=delta:
+                                       QTimer.singleShot(0, lambda: self.move_item(idx, d)))
+                    order.addWidget(ob)
+                row_lay.setContentsMargins(5, 5, 8, 5)
+                row_lay.addLayout(order)
             row_lay.addWidget(lbl_icon)
             row_lay.addWidget(lbl_text, stretch=1)
             
@@ -1688,21 +1809,21 @@ class MultiLaunchEditor(QFrame):
 
     def show_add_menu(self):
         menu = QMenu(self)
-        a_exe = menu.addAction(icons.icon("app", ICON_COLOR), "Програму…")
-        a_folder = menu.addAction(icons.icon("folder", ICON_COLOR), "Папку…")
-        a_url = menu.addAction(icons.icon("globe", ICON_COLOR), "Сайт або посилання…")
+        a_exe = menu.addAction(icons.icon("app", ICON_COLOR), tr("Програму…"))
+        a_folder = menu.addAction(icons.icon("folder", ICON_COLOR), tr("Папку…"))
+        a_url = menu.addAction(icons.icon("globe", ICON_COLOR), tr("Сайт або посилання…"))
 
         action = menu.exec(self.btn_add.mapToGlobal(self.btn_add.rect().bottomLeft()))
         if action == a_exe:
             self.add_programs()
         elif action == a_folder:
             from app_picker import pick_file
-            path = pick_file(self, "Виберіть папку", folder=True)
+            path = pick_file(self, tr("Виберіть папку"), folder=True)
             if path:
                 self.add_item(f"EXE:{path}")
         elif action == a_url:
             from PySide6.QtWidgets import QInputDialog
-            text, ok = QInputDialog.getText(self, "Посилання", "Адреса сайту або посилання (steam://, mailto: …):")
+            text, ok = QInputDialog.getText(self, tr("Посилання"), tr("Адреса сайту або посилання (steam://, mailto: …):"))
             if ok and text.strip():
                 self.add_item(f"URL:{text.strip()}")
 
@@ -1727,6 +1848,14 @@ class MultiLaunchEditor(QFrame):
             self.main_app.save_config()
             if render:
                 self.render()
+
+    def move_item(self, index, delta):
+        group = self.main_app.config.get("MULTI_LAUNCH", {}).get(self.current_group, [])
+        j = index + delta
+        if 0 <= index < len(group) and 0 <= j < len(group):
+            group[index], group[j] = group[j], group[index]
+            self.main_app.save_config()
+            self.render()
 
     def delete_item(self, index):
         if self.current_group:
@@ -1894,7 +2023,7 @@ class ActionGroup(QFrame):
         self.body.setVisible(expanded)
         if self.collapsible:
             self.header.setIcon(icons.icon("chevron-down" if expanded else "chevron-right", ACCENT))
-            self.header.setToolTip("Згорнути" if expanded else "Розгорнути")
+            self.header.setToolTip(tr("Згорнути") if expanded else tr("Розгорнути"))
         if emit:
             self.toggled.emit(expanded)
 
@@ -1907,177 +2036,244 @@ class HelpButton(QPushButton):
         self.setIconSize(QSize(22, 22))
         self.setFixedSize(32, 32)
         self.setCursor(QCursor(Qt.CursorShape.PointingHandCursor))
-        self.setToolTip("Довідка: покрокові підказки та інструкція користувача")
+        self.setToolTip(tr("Довідка: покрокові підказки та інструкція"))
         self.setStyleSheet("QPushButton { background: transparent; border: none; padding: 0; }"
                            " QPushButton:hover { background: #1f1f1f; border-radius: 5px; }")
 
+class _AutostartWorker(QThread):
+    """Запит / зміна автозапуску: schtasks працює 0,1–1 с, тож не в GUI-потоці
+    (раніше через це вікно налаштувань відкривалося із затримкою)."""
+    done = Signal(bool)
+
+    def __init__(self, enable=None, parent=None):
+        super().__init__(parent)
+        self.enable = enable        # None — лише дізнатися стан
+
+    def run(self):
+        import autostart
+        try:
+            if self.enable is not None:
+                autostart.set_enabled(self.enable)
+            state = autostart.is_enabled()
+        except Exception:
+            state = False
+        self.done.emit(state)
+
+
 class SettingsDialog(QDialog):
+    LANGUAGE_CHANGED = 2        # код завершення: вікно програми треба перебудувати іншою мовою
+
     def __init__(self, parent=None):
         super().__init__(parent)
-        self.setWindowTitle("Налаштування")
-        self.setFixedSize(420, 540)
+        main = self.parent()
+        self.new_language = None
+        self.setWindowTitle(tr("Налаштування"))
+        self.setFixedWidth(440)
         self.setStyleSheet(f"background-color: {BG_MAIN}; color: {TEXT_MAIN};")
 
         layout = QVBoxLayout(self)
-        layout.setContentsMargins(20, 20, 20, 20)
-        layout.setSpacing(12)
+        layout.setContentsMargins(20, 16, 20, 18)
+        layout.setSpacing(10)
 
-        lbl = QLabel("Налаштування програми")
-        lbl.setFont(QFont("Arial", 14, QFont.Weight.Bold))
-        lbl.setAlignment(Qt.AlignmentFlag.AlignCenter)
-        layout.addWidget(lbl)
-
-        checkbox_style = f"""
-            QCheckBox {{
-                font-size: 13px;
-                color: {TEXT_MAIN};
-                spacing: 10px;
-            }}
-            QCheckBox::indicator {{
-                width: 20px;
-                height: 20px;
-                border-radius: 5px;
-                border: 1px solid #444;
-                background-color: #141414;
-            }}
-            QCheckBox::indicator:hover {{
-                border: 1px solid {ACCENT};
-                background-color: #1a1a1a;
-            }}
-            QCheckBox::indicator:checked {{
-                background-color: {ACCENT};
-                border: 1px solid {ACCENT};
-                image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%230a0a0a' stroke-width='3.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpolyline points='20 6 9 17 4 12'/%3E%3C/svg%3E");
-            }}
-        """
-
-        self.cb_autostart = QCheckBox("Запускати разом з Windows")
-        self.cb_autostart.setCursor(QCursor(Qt.CursorShape.PointingHandCursor))
-        self.cb_autostart.setChecked(self.check_autostart())
-        self.cb_autostart.clicked.connect(self.toggle_autostart)
-        self.cb_autostart.setStyleSheet(checkbox_style)
-        layout.addWidget(self.cb_autostart)
-
-        self.cb_auto_prof = QCheckBox("Автоперемикання профілів (.exe)")
-        self.cb_auto_prof.setCursor(QCursor(Qt.CursorShape.PointingHandCursor))
-        self.cb_auto_prof.setChecked(self.parent().config.get("auto_profile_switch", True))
-        self.cb_auto_prof.clicked.connect(self.toggle_auto_prof)
-        self.cb_auto_prof.setStyleSheet(checkbox_style)
-        layout.addWidget(self.cb_auto_prof)
-
-        self.cb_show_osd = QCheckBox("Екранний індикатор поверх ігор (OSD)")
-        self.cb_show_osd.setCursor(QCursor(Qt.CursorShape.PointingHandCursor))
-        self.cb_show_osd.setChecked(self.parent().config.get("show_osd", True))
-        self.cb_show_osd.clicked.connect(self.toggle_osd)
-        self.cb_show_osd.setStyleSheet(checkbox_style)
-        layout.addWidget(self.cb_show_osd)
-
-        self.cb_show_hints = QCheckBox("Пояснення до дій при наведенні")
-        self.cb_show_hints.setCursor(QCursor(Qt.CursorShape.PointingHandCursor))
-        self.cb_show_hints.setChecked(self.parent().config.get("show_hints", True))
-        self.cb_show_hints.clicked.connect(self.toggle_hints)
-        self.cb_show_hints.setStyleSheet(checkbox_style)
-        layout.addWidget(self.cb_show_hints)
-
-        # Пояснення до кожного пункту — у підказці при наведенні
-        self.cb_autostart.setToolTip("Програма запускатиметься згорнутою в трей одразу після входу в Windows.")
-        self.cb_auto_prof.setToolTip("Профіль, прив'язаний до програми (.exe), вмикається сам, коли ви "
-                                     "переходите в цю програму, і вимикається, коли виходите з неї.")
-        self.cb_show_osd.setToolTip("Невелике вікно в куті екрана показує гучність, перемикання профілів, "
-                                    "стан мікрофона тощо — навіть поверх ігор.")
-        self.cb_show_hints.setToolTip("Коли наводите курсор на дію у списку, з'являється пояснення: що вона "
-                                      "робить і чи працює без програми.")
-
+        combo_style = (f"QComboBox {{ background: #111; color: #fff; border: 1px solid #333; border-radius: 5px;"
+                       f" padding: 6px 8px; font-size: 13px; }} QComboBox:hover {{ border: 1px solid {ACCENT}; }}")
         section_style = f"color: {TEXT_SUB}; font-size: 11px; font-weight: bold; margin-top: 6px;"
         plain_btn_style = (f"QPushButton {{ background-color: transparent; border: 1px solid #333; padding: 8px; "
                            f"border-radius: 5px; text-align: left; padding-left: 12px; font-weight: normal; }} "
-                           f"QPushButton:hover {{ border: 1px solid {ACCENT}; }}")
+                           f"QPushButton:hover {{ border: 1px solid {ACCENT}; }}"
+                           "QPushButton:disabled { color: #555; border: 1px solid #222; }")
+        checkbox_style = f"""
+            QCheckBox {{ font-size: 13px; color: {TEXT_MAIN}; spacing: 10px; }}
+            QCheckBox:disabled {{ color: #777; }}
+            QCheckBox::indicator {{ width: 20px; height: 20px; border-radius: 5px; border: 1px solid #444;
+                                    background-color: #141414; }}
+            QCheckBox::indicator:hover {{ border: 1px solid {ACCENT}; background-color: #1a1a1a; }}
+            QCheckBox::indicator:checked {{
+                background-color: {ACCENT};
+                border: 1px solid {ACCENT};
+                image: url("{CHECKMARK_URL}");
+            }}
+        """
+
+        def section(text):
+            lbl = QLabel(text)
+            lbl.setStyleSheet(section_style)
+            layout.addWidget(lbl)
+            return lbl
+
+        def button(text, icon_name, slot, color=ICON_COLOR, danger=False):
+            b = QPushButton(text)
+            b.setIcon(icons.icon(icon_name, color))
+            b.setIconSize(QSize(16, 16))
+            b.setCursor(QCursor(Qt.CursorShape.PointingHandCursor))
+            b.setAutoDefault(False)
+            b.setStyleSheet(plain_btn_style.replace(f"border: 1px solid {ACCENT}", f"border: 1px solid {BTN_DANGER}")
+                            if danger else plain_btn_style)
+            b.clicked.connect(slot)
+            layout.addWidget(b)
+            return b
+
+        def checkbox(text, tip, checked, slot):
+            cb = QCheckBox(text)
+            cb.setCursor(QCursor(Qt.CursorShape.PointingHandCursor))
+            cb.setChecked(checked)
+            cb.clicked.connect(slot)
+            cb.setStyleSheet(checkbox_style)
+            cb.setToolTip(tip)
+            layout.addWidget(cb)
+            return cb
+
+        # --- Мова (підпис двома мовами — щоб знайти її, навіть не розуміючи поточної)
+        lang_row = QHBoxLayout()
+        lang_icon = QLabel()
+        lang_icon.setPixmap(icons.pixmap("globe", 18, ICON_COLOR))
+        lang_row.addWidget(lang_icon)
+        lang_row.addWidget(QLabel("Language / " + "Мова"))
+        lang_row.addStretch()
+        self.combo_language = AnimatedComboBox()
+        self.combo_language.setStyleSheet(combo_style)
+        self.combo_language.setMinimumWidth(170)
+        for code, name in LANGUAGES:
+            self.combo_language.addItem(name, code)
+        self.combo_language.setCurrentIndex(max(0, self.combo_language.findData(language())))
+        self.combo_language.currentIndexChanged.connect(self._language_picked)
+        lang_row.addWidget(self.combo_language)
+        layout.addLayout(lang_row)
+        layout.addSpacing(4)
+
+        self.cb_autostart = checkbox(
+            tr("Запускати разом з Windows"),
+            tr("Програма запускатиметься згорнутою в трей одразу після входу в Windows."),
+            False, self.toggle_autostart)
+        self.cb_autostart.setEnabled(False)          # стан дізнаємось у фоні
+        self._autostart_worker = None
+        self._run_autostart(None)
+        self.cb_auto_prof = checkbox(
+            tr("Автоперемикання профілів за програмою"),
+            tr("Профіль, прив'язаний до програми (.exe), вмикається сам, коли ви переходите в цю програму, "
+               "і вимикається, коли виходите з неї. Прив'язка — правим кліком по профілю."),
+            main.config.get("auto_profile_switch", True), self.toggle_auto_prof)
+        self.cb_show_osd = checkbox(
+            tr("Екранний індикатор поверх ігор (OSD)"),
+            tr("Невелике вікно в куті екрана показує гучність, перемикання профілів, стан мікрофона тощо — "
+               "навіть поверх ігор."),
+            main.config.get("show_osd", True), self.toggle_osd)
+        self.cb_show_hints = checkbox(
+            tr("Пояснення до дій при наведенні"),
+            tr("Коли наводите курсор на дію у списку, з'являється пояснення: що вона робить і чи працює без "
+               "програми."),
+            main.config.get("show_hints", True), self.toggle_hints)
 
         # --- Плата
-        main = self.parent()
         if main.device_connected:
-            fw = main.fw_version or "≤ 1.0"
-            board_text = f"МАКРОПАД  ·  прошивка {fw}, протокол v{main.hw_proto}"
+            section(tr("МАКРОПАД  ·  прошивка {fw}, протокол v{proto}", fw=main.fw_version or "≤ 1.0",
+                       proto=main.hw_proto))
         else:
-            board_text = "МАКРОПАД  ·  не підключено"
-        lbl_board = QLabel(board_text)
-        lbl_board.setStyleSheet(section_style)
-        layout.addWidget(lbl_board)
-
-        self.btn_flash = QPushButton("Прошити плату з файлу (.uf2)…")
-        self.btn_flash.setIcon(icons.icon("download", ICON_COLOR))
-        self.btn_flash.setIconSize(QSize(16, 16))
-        self.btn_flash.setCursor(QCursor(Qt.CursorShape.PointingHandCursor))
-        self.btn_flash.setStyleSheet(plain_btn_style)
+            section(tr("МАКРОПАД  ·  не підключено"))
+        self.btn_flash = button(tr("Прошити плату з файлу (.uf2)…"), "download", self.flash_board)
         self.btn_flash.setEnabled(main.device_connected)
-        self.btn_flash.clicked.connect(self.flash_board)
-        layout.addWidget(self.btn_flash)
+        if not main.device_connected:
+            self.btn_flash.setToolTip(tr("Спершу підключіть макропад."))
 
-        lbl_sa = QLabel("З якого профілю макропад стартує без програми:")
+        lbl_sa = QLabel(tr("З якого профілю макропад стартує без програми:"))
         lbl_sa.setStyleSheet(f"color: {TEXT_MAIN}; font-size: 12px;")
         lbl_sa.setWordWrap(True)
         layout.addWidget(lbl_sa)
-        self.combo_standalone = QComboBox()
-        self.combo_standalone.setStyleSheet(f"QComboBox {{ background: #111; color: #fff; border: 1px solid #333; border-radius: 5px; padding: 6px 8px; font-size: 13px; }} QComboBox:hover {{ border: 1px solid {ACCENT}; }}")
-        self.combo_standalone.addItem("Останній вибраний", -1)
-        for i, prof in enumerate(main.config.get("PROFILES", [])):
-            self.combo_standalone.addItem(f"{i + 1}. {prof.get('name', 'Профіль')}", i)
-        self.combo_standalone.setCurrentIndex(main.standalone_profile_setting() + 1)
+        self.combo_standalone = AnimatedComboBox()
+        self.combo_standalone.setStyleSheet(combo_style)
+        self.combo_standalone.addItem(tr("Останній вибраний"), -1)
+        from board_sync import BOARD_MAX_PROFILES
+        for i, prof in enumerate(main.config.get("PROFILES", [])[:BOARD_MAX_PROFILES]):
+            self.combo_standalone.addItem(f"{i + 1}. {prof.get('name') or tr('Профіль')}", i)
+        self.combo_standalone.setCurrentIndex(
+            max(0, self.combo_standalone.findData(main.standalone_profile_setting())))
         self.combo_standalone.currentIndexChanged.connect(
             lambda _: main.set_standalone_profile(self.combo_standalone.currentData()))
         self.combo_standalone.setToolTip(
-            "Прошивка 1.3+: у пам'яті макропада зберігаються перші 8 профілів, макроси і режими крутилок —\n"
-            "без програми працює все, що не потребує ПК (запуск програм, мікшер, мут мікрофона, YouTube).\n"
-            "Старіша прошивка зберігає лише цей один профіль.")
+            tr("Прошивка 1.3+: у пам'яті макропада зберігаються перші 8 профілів, макроси і режими крутилок —\n"
+               "без програми працює все, що не потребує ПК (запуск програм, мікшер, мут мікрофона, YouTube).\n"
+               "Старіша прошивка зберігає лише цей один профіль."))
         layout.addWidget(self.combo_standalone)
 
         # --- Поточний профіль
         profiles = main.config.get("PROFILES", [])
         prof_name = profiles[main.active_profile_idx].get("name", "") if 0 <= main.active_profile_idx < len(profiles) else ""
-        lbl_prof = QLabel(f"ПРОФІЛЬ  ·  {prof_name}")
-        lbl_prof.setStyleSheet(section_style)
-        layout.addWidget(lbl_prof)
+        lbl_prof = section("")
+        head = tr("ПРОФІЛЬ") + "  ·  "
+        lbl_prof.setText(head + lbl_prof.fontMetrics().elidedText(prof_name, Qt.TextElideMode.ElideRight, 280))
+        self.btn_reset = button(tr("Очистити призначення цього профілю…"), "eraser", self.reset_profile,
+                                ICON_DANGER, danger=True)
+        self.btn_defaults = button(tr("Відновити стандартні профілі…"), "refresh", self.restore_defaults, danger=True)
 
-        self.btn_reset = QPushButton("Скинути призначення цього профілю…")
-        self.btn_reset.setIcon(icons.icon("eraser", ICON_DANGER))
-        self.btn_reset.setIconSize(QSize(16, 16))
-        self.btn_reset.setCursor(QCursor(Qt.CursorShape.PointingHandCursor))
-        self.btn_reset.setStyleSheet(plain_btn_style.replace(f"border: 1px solid {ACCENT}", f"border: 1px solid {BTN_DANGER}"))
-        self.btn_reset.clicked.connect(self.reset_profile)
-        layout.addWidget(self.btn_reset)
+        # --- Програма
+        import updater
+        section(tr("ПРОГРАМА  ·  версія {v}", v=updater.CURRENT_VERSION.lstrip("v")))
+        self.btn_updates = button(tr("Перевірити оновлення"), "refresh", self.check_updates)
+        self._update_check = None
 
-        self.btn_defaults = QPushButton("Відновити стандартні профілі…")
-        self.btn_defaults.setIcon(icons.icon("refresh", ICON_COLOR))
-        self.btn_defaults.setIconSize(QSize(16, 16))
-        self.btn_defaults.setCursor(QCursor(Qt.CursorShape.PointingHandCursor))
-        self.btn_defaults.setStyleSheet(plain_btn_style.replace(f"border: 1px solid {ACCENT}", f"border: 1px solid {BTN_DANGER}"))
-        self.btn_defaults.clicked.connect(self.restore_defaults)
-        layout.addWidget(self.btn_defaults)
-
-        layout.addStretch()
-
-        btn_close = QPushButton("Закрити")
+        layout.addSpacing(6)
+        btn_close = QPushButton(tr("Закрити"))
         btn_close.setCursor(QCursor(Qt.CursorShape.PointingHandCursor))
         btn_close.clicked.connect(self.accept)
+        btn_close.setDefault(True)
         btn_close.setStyleSheet(f"QPushButton {{ background-color: {BG_HOVER}; border: 1px solid #333; padding: 8px; border-radius: 5px; font-weight: bold; }} QPushButton:hover {{ border: 1px solid {ACCENT}; }}")
         layout.addWidget(btn_close)
 
-    def restore_defaults(self):
-        from PySide6.QtWidgets import QMessageBox
+    # ---------------------------------------------------------------- мова
+    def _language_picked(self, _index):
+        code = self.combo_language.currentData()
+        if code != language():
+            self.new_language = code
+            self.done(self.LANGUAGE_CHANGED)
+
+    # ---------------------------------------------------------------- оновлення
+    def check_updates(self):
+        from updater import CheckUpdateThread
+        if self._update_check is not None and self._update_check.isRunning():
+            return
+        self.btn_updates.setEnabled(False)
+        self.btn_updates.setText(tr("Пошук оновлень…"))
+        self._update_check = CheckUpdateThread()
+        self._update_check.checked_signal.connect(self._on_update_checked)
+        self._update_check.start()
+
+    def _on_update_checked(self, state, version):
         main = self.parent()
-        answer = QMessageBox.question(
-            self, "Стандартні профілі",
-            "Замінити всі профілі стандартними: «Медіа», «NumPad», «Офіс і браузер»?\n\n"
-            "Ваші поточні профілі буде видалено. Макроси, групи запуску та збережені\n"
-            "програми залишаться. Порада: спершу експортуйте потрібні профілі.",
-            QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No)
-        if answer == QMessageBox.StandardButton.Yes:
+        self.btn_updates.setEnabled(True)
+        if state == "newer":
+            self.btn_updates.setText(tr("Завантажити версію {version}", version=version))
+            self.btn_updates.setIcon(icons.icon("download", ICON_ACCENT))
+            main.show_update_button(version)
+            try:
+                self.btn_updates.clicked.disconnect()
+            except (RuntimeError, TypeError):
+                pass
+            self.btn_updates.clicked.connect(lambda: (self.accept(), main.check_for_updates()))
+        elif state == "latest":
+            self.btn_updates.setText(tr("У вас найновіша версія"))
+            self.btn_updates.setIcon(icons.icon("check", "#3ddc84"))
+        else:
+            self.btn_updates.setText(tr("Не вдалося перевірити — немає зв'язку. Спробувати ще раз"))
+            self.btn_updates.setIcon(icons.icon("warning", ICON_DANGER))
+
+    # ---------------------------------------------------------------- профілі
+    def restore_defaults(self):
+        main = self.parent()
+        if main.confirm(tr("Стандартні профілі"),
+                        tr("Замінити всі профілі стандартними: «{a}», «{b}», «{c}»?\n\n"
+                           "Ваші поточні профілі буде видалено. Макроси, групи запуску та збережені\n"
+                           "програми залишаться. Порада: спершу експортуйте потрібні профілі.",
+                           a=tr("Медіа"), b="NumPad", c=tr("Офіс і браузер"))):
             main.restore_default_profiles()
             self.accept()
 
     def reset_profile(self):
         main = self.parent()
-        if ResetDialog(self).exec():
+        profiles = main.config.get("PROFILES", [])
+        name = profiles[main.active_profile_idx].get("name", "")
+        if main.confirm(tr("Очистити профіль"),
+                        tr("Прибрати всі призначення з профілю «{name}»?\n\n"
+                           "Перемикання профілів на кнопках залишиться.", name=name)):
             main.clear_profile(main.active_profile_idx)
 
     def flash_board(self):
@@ -2098,71 +2294,58 @@ class SettingsDialog(QDialog):
         self.parent().config["show_hints"] = self.cb_show_hints.isChecked()
         self.parent().save_config()
 
-    def check_autostart(self):
-        try:
-            subprocess.check_output(["schtasks", "/Query", "/TN", "VPT_MacroPad_AutoStart"],
-                                    stderr=subprocess.STDOUT, creationflags=0x08000000, timeout=5)
-            return True
-        except (subprocess.CalledProcessError, subprocess.TimeoutExpired, OSError):
-            return False
+    # ---------------------------------------------------------------- автозапуск
+    def _run_autostart(self, enable):
+        self._autostart_wanted = enable
+        self.cb_autostart.setEnabled(False)
+        self._autostart_worker = _AutostartWorker(enable)
+        self._autostart_worker.done.connect(self._on_autostart)
+        self._autostart_worker.start()
 
-    @staticmethod
-    def _autostart_command():
-        """Команда запуску для Планувальника завдань.
-        Раніше при запуску з .py у задачу потрапляв голий python.exe без скрипта."""
-        if getattr(sys, "frozen", False):
-            return f'"{os.path.abspath(sys.executable)}" --tray'
-        argv0 = os.path.abspath(sys.argv[0])
-        if argv0.lower().endswith(".exe"):
-            return f'"{argv0}" --tray'
-        py = os.path.abspath(sys.executable)
-        pyw = os.path.join(os.path.dirname(py), "pythonw.exe")
-        if os.path.exists(pyw):
-            py = pyw
-        return f'"{py}" "{argv0}" --tray'
+    def _on_autostart(self, state):
+        self.cb_autostart.setEnabled(True)
+        self.cb_autostart.setChecked(state)
+        if self._autostart_wanted is not None and state != self._autostart_wanted:
+            self.parent().tooltip.show_for(
+                self.cb_autostart, hints.error_html(tr("Windows не дозволила змінити автозапуск")), "bottom")
 
     def toggle_autostart(self):
-        enable = self.cb_autostart.isChecked()
-        try:
-            if enable:
-                cmd = [
-                    "schtasks", "/Create", "/F",
-                    "/TN", "VPT_MacroPad_AutoStart",
-                    "/TR", self._autostart_command(),
-                    "/SC", "ONLOGON",
-                    "/RL", "HIGHEST"
-                ]
-            else:
-                cmd = ["schtasks", "/Delete", "/TN", "VPT_MacroPad_AutoStart", "/F"]
-            subprocess.run(cmd, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, creationflags=0x08000000)
-        except Exception:
-            pass
-        self.cb_autostart.setChecked(self.check_autostart())
+        self._run_autostart(self.cb_autostart.isChecked())
+
+    def done(self, code):
+        # потоки, що ще працюють, переживають вікно: їхні об'єкти тримає головне вікно
+        for t, sig in ((self._autostart_worker, "done"), (self._update_check, "checked_signal")):
+            if t is not None and t.isRunning():
+                getattr(t, sig).disconnect()
+                self.parent().keep_thread(t)
+        super().done(code)
 
 class AppBindDialog(QDialog):
     def __init__(self, current_bind, parent=None):
         super().__init__(parent)
-        self.setWindowTitle("Прив'язка до програми")
+        self.setWindowTitle(tr("Прив'язка до програми"))
         self.setFixedSize(450, 240)
         self.setStyleSheet(f"background-color: {BG_MAIN}; color: {TEXT_MAIN};")
         
         layout = QVBoxLayout(self)
         
-        lbl1 = QLabel("Введіть назву процесу (напр. photoshop.exe):\nАбо залиште порожнім, щоб видалити прив'язку.")
-        lbl1.setFont(QFont("Arial", 11))
+        lbl1 = QLabel(tr("Профіль вмикатиметься сам, коли ви переходите в цю програму.\n"
+                         "Назва процесу (напр. photoshop.exe), порожньо — без прив'язки:"))
+        lbl1.setWordWrap(True)
+        lbl1.setStyleSheet("font-size: 13px;")
         layout.addWidget(lbl1)
         
         self.inp_exe = QLineEdit(current_bind)
         self.inp_exe.setStyleSheet(f"QLineEdit {{ background: #111; color: #fff; border: 1px solid #444; border-radius: 4px; padding: 8px; font-size: 13px; }} QLineEdit:focus {{ border: 1px solid {ACCENT}; }}")
         layout.addWidget(self.inp_exe)
         
-        lbl2 = QLabel("Або виберіть зі списку відкритих програм:")
+        lbl2 = QLabel(tr("Або виберіть зі списку відкритих програм:"))
         lbl2.setStyleSheet("margin-top: 10px; color: #aaa;")
         layout.addWidget(lbl2)
         
-        self.combo = QComboBox()
+        self.combo = AnimatedComboBox()
         self.combo.setStyleSheet(f"QComboBox {{ background: #111; color: #fff; border: 1px solid #444; border-radius: 4px; padding: 8px; font-size: 13px; }} QComboBox:hover {{ border: 1px solid {ACCENT}; }}")
-        self.combo.addItem("--- Виберіть відкриту програму ---", "")
+        self.combo.addItem(tr("Виберіть відкриту програму…"), "")
         
         # Заповнюємо список активними програмами
         for exe, title in self.get_running_apps():
@@ -2175,18 +2358,18 @@ class AppBindDialog(QDialog):
         layout.addStretch()
         
         h_lay = QHBoxLayout()
-        btn_save = QPushButton("Зберегти")
-        btn_save.setCursor(QCursor(Qt.CursorShape.PointingHandCursor))
-        btn_save.setStyleSheet(f"QPushButton {{ background-color: {BG_HOVER}; border: 1px solid #333; padding: 8px; border-radius: 5px; font-weight: bold; }} QPushButton:hover {{ border: 1px solid {ACCENT}; color: {ACCENT}; }}")
-        btn_save.clicked.connect(self.accept)
-        
-        btn_cancel = QPushButton("Скасувати")
-        btn_cancel.setCursor(QCursor(Qt.CursorShape.PointingHandCursor))
-        btn_cancel.setStyleSheet(f"QPushButton {{ background-color: transparent; border: 1px solid #555; padding: 8px; border-radius: 5px; }} QPushButton:hover {{ background-color: #333; }}")
+        h_lay.addStretch()
+        btn_cancel = QPushButton(tr("Скасувати"))
         btn_cancel.clicked.connect(self.reject)
-        
-        h_lay.addWidget(btn_save)
-        h_lay.addWidget(btn_cancel)
+        btn_save = QPushButton(tr("Зберегти"))
+        btn_save.setDefault(True)
+        btn_save.setStyleSheet(f"QPushButton {{ background: {ACCENT}; color: #061014; border: none; }}"
+                               "QPushButton:hover { background: #5cefff; }")
+        btn_save.clicked.connect(self.accept)
+        for b in (btn_cancel, btn_save):
+            b.setCursor(QCursor(Qt.CursorShape.PointingHandCursor))
+            b.setMinimumWidth(110)
+            h_lay.addWidget(b)
         layout.addLayout(h_lay)
 
     def on_combo_change(self, index):
@@ -2208,7 +2391,9 @@ class AppBindDialog(QDialog):
     def get_running_apps(self):
         import ctypes.wintypes as wt
         from utils import get_process_exe_name
-        user32 = ctypes.windll.user32
+        user32 = getattr(getattr(ctypes, "windll", None), "user32", None)
+        if user32 is None:
+            return []
 
         apps = []
         seen = set()

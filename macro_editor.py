@@ -32,18 +32,20 @@ from PySide6.QtWidgets import (QFrame, QWidget, QVBoxLayout, QHBoxLayout, QLabel
 
 import icons
 import board_sync
+from i18n import tr, N_, plural, decimal
 from icons import ICON_COLOR, ICON_MUTED, ICON_DANGER
 from config import ACCENT, BTN_DANGER
+from widgets import StatusDot
 from keyboard_view import (KeyboardView, KeyChips, ComboCatcher, key_label, combo_keys,
                            combo_string, combo_label, paint_keycap, key_kind, canon_key, key_id_from_event,
                            MODIFIERS)
 
 MODE_KEYS = ("One Shot", "Repeat while held", "Toggle")
-MODE_SHORT = {"One Shot": "Один раз", "Repeat while held": "Поки тримаю", "Toggle": "Увімк / вимк"}
+MODE_SHORT = {"One Shot": N_("Один раз"), "Repeat while held": N_("Поки тримаю"), "Toggle": N_("Увімк / вимк")}
 MODE_HELP = {
-    "One Shot": "Кожне натискання кнопки виконує макрос один раз.",
-    "Repeat while held": "Поки кнопку тримаєте, макрос повторюється по колу. Відпустили — зупиняється.",
-    "Toggle": "Перше натискання запускає повтор по колу, друге — зупиняє.",
+    "One Shot": N_("Кожне натискання кнопки виконує макрос один раз."),
+    "Repeat while held": N_("Поки кнопку тримаєте, макрос повторюється по колу. Відпустили — зупиняється."),
+    "Toggle": N_("Перше натискання запускає повтор по колу, друге — зупиняє."),
 }
 PAUSE_PRESETS = (50, 100, 250, 500, 1000)
 REC_DEFAULTS = {"countdown": True, "delays": True, "mouse_buttons": True, "mouse_move": False}
@@ -99,9 +101,9 @@ def make_delay(ms):
 def fmt_ms(ms):
     ms = float(ms)
     if ms < 1000:
-        return f"{int(round(ms))} мс"
+        return tr("{ms} мс", ms=int(round(ms)))
     s = f"{ms / 1000.0:.2f}".rstrip("0").rstrip(".")
-    return s.replace(".", ",") + " с"
+    return tr("{s} с", s=decimal(s))
 
 
 def total_ms(events):
@@ -113,11 +115,7 @@ def action_count(events):
 
 
 def plural_steps(n):
-    if n % 10 == 1 and n % 100 != 11:
-        return f"{n} крок"
-    if 2 <= n % 10 <= 4 and not 12 <= n % 100 <= 14:
-        return f"{n} кроки"
-    return f"{n} кроків"
+    return plural("steps", n)
 
 
 def step_parts(e):
@@ -125,26 +123,26 @@ def step_parts(e):
     t = e.get("type")
     v = str(e.get("val", ""))
     if t == "delay":
-        return "clock", "Пауза", None, fmt_ms(delay_ms(e))
+        return "clock", tr("Пауза"), None, fmt_ms(delay_ms(e))
     if t == "text":
         txt = v.replace("\n", " ↵ ")
-        return "type", "Ввести текст", None, f"«{txt}»"
+        return "type", tr("Ввести текст"), None, f"«{txt}»"
     if t == "move":
-        return "cursor", "Курсор у точку", None, f"X {int(e.get('x', 0))}, Y {int(e.get('y', 0))}"
+        return "cursor", tr("Курсор у точку"), None, f"X {int(e.get('x', 0))}, Y {int(e.get('y', 0))}"
     if t == "hotkey":
         keys = combo_keys(v)
         icon = "mouse" if keys and all(k.startswith("mouse_") for k in keys[-1:]) else "keyboard"
-        return icon, "Натиснути", keys, ""
+        return icon, tr("Натиснути"), keys, ""
     k = canon_key(v)
     if t == "press":
-        return "key-down", "Затиснути", [k], ""
+        return "key-down", tr("Затиснути"), [k], ""
     if t == "release":
-        return "key-up", "Відпустити", [k], ""
+        return "key-up", tr("Відпустити"), [k], ""
     if k in MOUSE_WHEEL:
-        return "mouse", "Прокрутити", [k], ""
+        return "mouse", tr("Прокрутити"), [k], ""
     if k.startswith("mouse_"):
-        return "mouse", "Клік", [k], ""
-    return "keyboard", "Натиснути", [k], ""
+        return "mouse", tr("Клік"), [k], ""
+    return "keyboard", tr("Натиснути"), [k], ""
 
 
 def describe_step(e):
@@ -164,15 +162,15 @@ def board_issue(data):
         t = e.get("type")
         v = str(e.get("val", ""))
         if t == "text":
-            reasons.append("введення тексту")
+            reasons.append(tr("введення тексту"))
         elif t == "move":
-            reasons.append("рух курсора")
+            reasons.append(tr("рух курсора"))
         elif t in ("tap", "press", "release"):
             if board_sync._key_binding(v) is None:
-                reasons.append(f"клавіша {key_label(v, chip=True)}")
+                reasons.append(tr("клавіша {key}", key=key_label(v, chip=True)))
         elif t == "hotkey":
             if not board_sync.is_hid(board_sync.combo_to_board_spec(v.lower())):
-                reasons.append(f"комбінація {combo_label(v)}")
+                reasons.append(tr("комбінація {keys}", keys=combo_label(v)))
     out = []
     for r in reasons:
         if r not in out:
@@ -180,7 +178,7 @@ def board_issue(data):
     if out:
         return ", ".join(out[:3]) + ("…" if len(out) > 3 else "")
     if board_sync.compile_macro(data) is None:
-        return "задовгий для пам'яті плати"
+        return tr("задовгий для пам'яті плати")
     return None
 
 
@@ -417,7 +415,7 @@ def _btn(text, obj, icon=None, color=ICON_COLOR, h=34, tip=None):
 def _dialog_buttons(dlg, ok_text):
     row = QHBoxLayout()
     row.addStretch()
-    cancel = _btn("Скасувати", "dlgSecondary", h=36)
+    cancel = _btn(tr("Скасувати"), "dlgSecondary", h=36)
     cancel.clicked.connect(dlg.reject)
     ok = _btn(ok_text, "dlgPrimary", h=36)
     ok.setDefault(False)
@@ -433,11 +431,11 @@ class KeyStepDialog(QDialog):
     """Клавіша або комбінація. Можна натиснути її на своїй клавіатурі або клацнути на екранній.
     Для однієї клавіші — ще й що з нею зробити: натиснути, затиснути чи відпустити."""
 
-    KINDS = (("tap", "Натиснути"), ("press", "Затиснути"), ("release", "Відпустити"))
+    KINDS = (("tap", N_("Натиснути")), ("press", N_("Затиснути")), ("release", N_("Відпустити")))
 
     def __init__(self, parent=None, keys=(), kind="tap", editing=False):
         super().__init__(parent)
-        self.setWindowTitle("Клавіші — крок макросу")
+        self.setWindowTitle(tr("Клавіші — крок макросу"))
         self.setStyleSheet(DIALOG_QSS)
         self.setMinimumSize(720, 440)
         self.resize(860, 500)
@@ -448,7 +446,7 @@ class KeyStepDialog(QDialog):
         lay.setContentsMargins(22, 18, 22, 18)
         lay.setSpacing(12)
 
-        title = QLabel("Яку клавішу чи комбінацію натиснути?")
+        title = QLabel(tr("Яку клавішу чи комбінацію натиснути?"))
         title.setStyleSheet("font-size: 16px; font-weight: bold; color: #ffffff;")
         lay.addWidget(title)
 
@@ -457,13 +455,15 @@ class KeyStepDialog(QDialog):
         lb = QHBoxLayout(self.listen_box)
         lb.setContentsMargins(14, 10, 10, 10)
         lb.setSpacing(10)
+        self.listen_dot = StatusDot(ACCENT, 8)
         self.lbl_listen = QLabel()
         self.lbl_listen.setObjectName("edMuted")
         self.chips = KeyChips(height=30)
         self.chips.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Fixed)
         lb.addWidget(self.chips, stretch=1)
+        lb.addWidget(self.listen_dot)
         lb.addWidget(self.lbl_listen)
-        self.btn_clear = _btn("Очистити", "dlgSecondary", "eraser", h=32)
+        self.btn_clear = _btn(tr("Очистити"), "dlgSecondary", "eraser", h=32)
         self.btn_clear.clicked.connect(lambda: self.set_keys([]))
         lb.addWidget(self.btn_clear)
         lay.addWidget(self.listen_box)
@@ -481,7 +481,7 @@ class KeyStepDialog(QDialog):
         sl = QHBoxLayout(seg)
         sl.setContentsMargins(2, 2, 2, 2)
         sl.setSpacing(2)
-        for i, t in enumerate(("Основні", "Ще клавіші: Num, F13–F24, миша")):
+        for i, t in enumerate((tr("Основні"), tr("Ще клавіші: Num, F13–F24, миша"))):
             b = _btn(t, "segBtn", h=28)
             b.setCheckable(True)
             grp.addButton(b, i)
@@ -500,7 +500,7 @@ class KeyStepDialog(QDialog):
         # що зробити з однією клавішею
         kind_row = QHBoxLayout()
         kind_row.setSpacing(10)
-        self.lbl_kind = QLabel("Що зробити:")
+        self.lbl_kind = QLabel(tr("Що зробити:"))
         self.lbl_kind.setObjectName("edCaption")
         kind_row.addWidget(self.lbl_kind)
         kseg = QFrame()
@@ -510,11 +510,11 @@ class KeyStepDialog(QDialog):
         kl.setSpacing(2)
         self.kind_group = QButtonGroup(self)
         self.kind_btns = {}
-        tips = {"tap": "Натиснути й одразу відпустити",
-                "press": "Затиснути й тримати — до кроку «Відпустити» (напр. Shift під час кліків)",
-                "release": "Відпустити затиснуту раніше клавішу"}
+        tips = {"tap": tr("Натиснути й одразу відпустити"),
+                "press": tr("Затиснути й тримати — до кроку «Відпустити» (напр. Shift під час кліків)"),
+                "release": tr("Відпустити затиснуту раніше клавішу")}
         for i, (k, t) in enumerate(self.KINDS):
-            b = _btn(t, "segBtn", h=28, tip=tips[k])
+            b = _btn(tr(t), "segBtn", h=28, tip=tips[k])
             b.setCheckable(True)
             self.kind_group.addButton(b, i)
             kl.addWidget(b)
@@ -523,16 +523,20 @@ class KeyStepDialog(QDialog):
         self.kind_group.idClicked.connect(lambda i: setattr(self, "_kind", self.KINDS[i][0]))
         self.kind_seg = kseg
         kind_row.addWidget(kseg)
-        self.lbl_combo_note = QLabel("Кілька клавіш натискаються разом як комбінація — модифікатори першими.")
+        self.lbl_combo_note = QLabel(tr("Кілька клавіш натискаються разом як комбінація — модифікатори першими."))
         self.lbl_combo_note.setObjectName("edMuted")
         kind_row.addWidget(self.lbl_combo_note)
         kind_row.addStretch()
         lay.addLayout(kind_row)
 
-        row, self.btn_ok = _dialog_buttons(self, "Зберегти" if editing else "Додати крок")
+        row, self.btn_ok = _dialog_buttons(self, tr("Зберегти") if editing else tr("Додати крок"))
         lay.addLayout(row)
 
-        self.catcher = ComboCatcher(self, timeout_ms=10 ** 9)
+        self._closed = False
+        # 45 с без натискань — віддаємо клавіатуру системі (слухати знову — клік по рамці комбінації)
+        self.catcher = ComboCatcher(self, timeout_ms=45000)
+        self.catcher.timed_out.connect(self._disarm)
+        self.listen_box.installEventFilter(self)
         self.catcher.progress.connect(self._on_progress)
         self.catcher.caught.connect(self._on_caught)
         self.catcher.cancelled.connect(self.reject)
@@ -542,18 +546,35 @@ class KeyStepDialog(QDialog):
 
     # --------------------------------------------------------------
     def _arm(self):
+        # після закриття діалогу — нізащо: інакше клавіатура лишилась би перехопленою для всієї системи
+        if self._closed:
+            return
         self._listening = self.catcher.start()
+        self._show_listening()
+
+    def _disarm(self):
+        self.catcher.stop()
+        self._listening = False
+        self._show_listening()
+
+    def _show_listening(self):
         self.listen_box.setProperty("armed", "true" if self._listening else "false")
         self.listen_box.style().unpolish(self.listen_box)
         self.listen_box.style().polish(self.listen_box)
         self._update_listen_label()
 
+    def eventFilter(self, obj, event):
+        if obj is self.listen_box and event.type() == QEvent.Type.MouseButtonPress and not self._listening:
+            self._arm()
+        return super().eventFilter(obj, event)
+
     def _update_listen_label(self):
+        self.listen_dot.setVisible(self._listening)
         if self._listening:
-            self.lbl_listen.setText("● натисніть на клавіатурі  ·  Esc — закрити")
+            self.lbl_listen.setText(tr("натисніть на клавіатурі  ·  Esc — закрити"))
             self.lbl_listen.setStyleSheet("color: #00e5ff; font-size: 12px;")
         else:
-            self.lbl_listen.setText("клацніть клавіші нижче")
+            self.lbl_listen.setText(tr("клацніть клавіші нижче"))
             self.lbl_listen.setStyleSheet("color: #7c858b; font-size: 12px;")
 
     def _on_progress(self, keys):
@@ -584,7 +605,7 @@ class KeyStepDialog(QDialog):
         self.btn_clear.setVisible(bool(self._keys))
         if not self._keys:
             self.chips.set_keys([])
-            self.chips._placeholder = "Натисніть клавішу чи комбінацію — або клацніть на клавіатурі нижче"
+            self.chips._placeholder = tr("Натисніть клавішу чи комбінацію — або клацніть на клавіатурі нижче")
 
     def keys(self):
         return list(self._keys)
@@ -604,43 +625,40 @@ class KeyStepDialog(QDialog):
                 if not self.catcher.active and self.isVisible():
                     QTimer.singleShot(0, self._arm)
             elif self.catcher.active:
-                self.catcher.stop()
-                self._listening = False
-                self.listen_box.setProperty("armed", "false")
-                self.listen_box.style().unpolish(self.listen_box)
-                self.listen_box.style().polish(self.listen_box)
-                self._update_listen_label()
+                self._disarm()
         super().changeEvent(e)
 
     def done(self, r):
+        self._closed = True
         self.catcher.stop()
         super().done(r)
 
 
 class TextStepDialog(QDialog):
-    def __init__(self, parent=None, text="", editing=False):
+    def __init__(self, parent=None, text="", editing=False, saved=False):
+        """saved — редагується збережений текст із вкладки «Клавіатура», а не крок макросу."""
         super().__init__(parent)
-        self.setWindowTitle("Текст — крок макросу")
+        self.setWindowTitle(tr("Збережений текст") if saved else tr("Текст — крок макросу"))
         self.setStyleSheet(DIALOG_QSS)
         self.resize(520, 300)
         lay = QVBoxLayout(self)
         lay.setContentsMargins(22, 18, 22, 18)
         lay.setSpacing(10)
-        title = QLabel("Який текст ввести?")
+        title = QLabel(tr("Який текст ввести?"))
         title.setStyleSheet("font-size: 16px; font-weight: bold; color: #ffffff;")
         lay.addWidget(title)
-        note = QLabel("Програма введе його туди, де стоїть курсор — будь-якою мовою, з емодзі та новими рядками.")
+        note = QLabel(tr("Програма введе його туди, де стоїть курсор — будь-якою мовою, з емодзі та новими рядками."))
         note.setObjectName("edMuted")
         note.setWordWrap(True)
         lay.addWidget(note)
         self.edit = QPlainTextEdit()
         self.edit.setPlainText(text)
-        self.edit.setPlaceholderText("Напр.: Дякую, гарного дня!")
+        self.edit.setPlaceholderText(tr("Напр.: Дякую, гарного дня!"))
         lay.addWidget(self.edit, stretch=1)
-        hint = QLabel("Enter — новий рядок · Ctrl+Enter — зберегти")
+        hint = QLabel(tr("Enter — новий рядок · Ctrl+Enter — зберегти"))
         hint.setObjectName("edHint")
         lay.addWidget(hint)
-        row, self.btn_ok = _dialog_buttons(self, "Зберегти" if editing else "Додати крок")
+        row, self.btn_ok = _dialog_buttons(self, tr("Зберегти") if editing else tr("Додати крок"))
         lay.addLayout(row)
         self.edit.textChanged.connect(lambda: self.btn_ok.setEnabled(bool(self.edit.toPlainText())))
         self.btn_ok.setEnabled(bool(text))
@@ -659,16 +677,16 @@ class TextStepDialog(QDialog):
 class MoveStepDialog(QDialog):
     def __init__(self, parent=None, x=0, y=0, editing=False):
         super().__init__(parent)
-        self.setWindowTitle("Курсор у точку — крок макросу")
+        self.setWindowTitle(tr("Курсор у точку — крок макросу"))
         self.setStyleSheet(DIALOG_QSS)
         self.resize(460, 230)
         lay = QVBoxLayout(self)
         lay.setContentsMargins(22, 18, 22, 18)
         lay.setSpacing(12)
-        title = QLabel("Куди перемістити курсор?")
+        title = QLabel(tr("Куди перемістити курсор?"))
         title.setStyleSheet("font-size: 16px; font-weight: bold; color: #ffffff;")
         lay.addWidget(title)
-        note = QLabel("Координати на екрані в пікселях (0, 0 — лівий верхній кут основного монітора).")
+        note = QLabel(tr("Координати на екрані в пікселях (0, 0 — лівий верхній кут основного монітора)."))
         note.setObjectName("edMuted")
         note.setWordWrap(True)
         lay.addWidget(note)
@@ -685,14 +703,14 @@ class MoveStepDialog(QDialog):
             sb.setFixedHeight(34)
             row.addWidget(sb)
             row.addSpacing(6)
-        self.btn_pick = _btn("Взяти позицію курсора", "dlgSecondary", "cursor", h=34,
-                             tip="Через 3 секунди запам'ятає, де стоїть курсор — встигніть навести його")
+        self.btn_pick = _btn(tr("Взяти позицію курсора"), "dlgSecondary", "cursor", h=34,
+                             tip=tr("Через 3 секунди запам'ятає, де стоїть курсор — встигніть навести його"))
         self.btn_pick.clicked.connect(self._start_pick)
         row.addWidget(self.btn_pick)
         row.addStretch()
         lay.addLayout(row)
         lay.addStretch()
-        btns, self.btn_ok = _dialog_buttons(self, "Зберегти" if editing else "Додати крок")
+        btns, self.btn_ok = _dialog_buttons(self, tr("Зберегти") if editing else tr("Додати крок"))
         lay.addLayout(btns)
         self._count = 0
         self._timer = QTimer(self)
@@ -702,19 +720,19 @@ class MoveStepDialog(QDialog):
     def _start_pick(self):
         self._count = 3
         self.btn_pick.setEnabled(False)
-        self.btn_pick.setText("Наведіть курсор… 3")
+        self.btn_pick.setText(tr("Наведіть курсор… {n}", n=3))
         self._timer.start()
 
     def _tick(self):
         self._count -= 1
         if self._count > 0:
-            self.btn_pick.setText(f"Наведіть курсор… {self._count}")
+            self.btn_pick.setText(tr("Наведіть курсор… {n}", n=self._count))
             return
         self._timer.stop()
         x, y = cursor_pos()
         self.sx.setValue(x)
         self.sy.setValue(y)
-        self.btn_pick.setText("Взяти позицію курсора")
+        self.btn_pick.setText(tr("Взяти позицію курсора"))
         self.btn_pick.setEnabled(True)
 
     def result_event(self):
@@ -797,17 +815,17 @@ class StepDelegate(QStyledItemDelegate):
             f.setPixelSize(12)
             p.setFont(f)
             p.setPen(QColor("#7d878d") if not selected else QColor("#bdf6ff"))
-            text = f"пауза {fmt_ms(delay_ms(e))}"
-            tr = QRectF(icon_r.right() + 7, r.top(), r.width(), r.height())
-            p.drawText(tr, Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter, text)
+            text = tr("пауза {ms}", ms=fmt_ms(delay_ms(e)))
+            text_r = QRectF(icon_r.right() + 7, r.top(), r.width(), r.height())
+            p.drawText(text_r, Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter, text)
             if hover and not live:
                 tw = QFontMetrics(f).horizontalAdvance(text)
                 f2 = QFont("Arial")
                 f2.setPixelSize(11)
                 p.setFont(f2)
                 p.setPen(QColor("#4c555a"))
-                p.drawText(QRectF(tr.left() + tw + 12, r.top(), r.width(), r.height()),
-                           Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter, "подвійний клік — змінити")
+                p.drawText(QRectF(text_r.left() + tw + 12, r.top(), r.width(), r.height()),
+                           Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter, tr("подвійний клік — змінити"))
             p.restore()
             return
 
@@ -864,7 +882,7 @@ class StepDelegate(QStyledItemDelegate):
         sb = QSpinBox(parent)
         sb.setRange(1, 600000)
         sb.setSingleStep(10)
-        sb.setSuffix(" мс")
+        sb.setSuffix(tr(" мс"))
         sb.setStyleSheet(f"QSpinBox {{ background: #0f0f0f; border: 1px solid {ACCENT}; border-radius: 5px;"
                          " color: #fff; font-size: 12px; padding: 0 4px; }"
                          " QSpinBox::up-button, QSpinBox::down-button { width: 0px; border: none; }")
@@ -979,12 +997,11 @@ class RecordingBar(QWidget):
         lay = QHBoxLayout(box)
         lay.setContentsMargins(14, 8, 8, 8)
         lay.setSpacing(12)
-        self.dot = QLabel("●")
-        self.dot.setStyleSheet(f"color: {BTN_DANGER}; font-size: 14px;")
+        self.dot = StatusDot(BTN_DANGER, 10)
         lay.addWidget(self.dot)
-        self.lbl = QLabel("Запис")
+        self.lbl = QLabel(tr("Запис"))
         lay.addWidget(self.lbl)
-        self.btn = QPushButton("Зупинити")
+        self.btn = QPushButton(tr("Зупинити"))
         self.btn.setIcon(icons.icon("stop", "#ffffff"))
         self.btn.setFixedHeight(30)
         self.btn.setCursor(QCursor(Qt.CursorShape.PointingHandCursor))
@@ -992,7 +1009,7 @@ class RecordingBar(QWidget):
         lay.addWidget(self.btn)
         self._blink = QTimer(self)
         self._blink.setInterval(600)
-        self._blink.timeout.connect(lambda: self.dot.setVisible(not self.dot.isVisible()))
+        self._blink.timeout.connect(self.dot.toggle)
 
     def show_text(self, text, blink=True):
         self.lbl.setText(text)
@@ -1005,7 +1022,7 @@ class RecordingBar(QWidget):
             self._blink.start()
         if not blink:
             self._blink.stop()
-            self.dot.show()
+            self.dot.set_on(True)
         if not self.isVisible():
             self.show()
 
@@ -1019,6 +1036,7 @@ class MacroEditorPanel(QFrame):
     """Сторінка редагування макросу (поверх макета у правій частині вікна)."""
     closed = Signal(str, bool)       # назва, закрито кнопкою «Готово»
     _stop_sig = Signal(bool)
+    _esc_sig = Signal()
     _play_done = Signal()
 
     COMPACT_W = 700
@@ -1047,20 +1065,20 @@ class MacroEditorPanel(QFrame):
         # ---------------- заголовок
         head = QHBoxLayout()
         head.setSpacing(8)
-        self.btn_back = _btn("Готово", "edBack", "arrow-left", "#e6e6e6", h=36,
-                             tip="Закрити редактор — усі зміни вже збережено")
+        self.btn_back = _btn(tr("Готово"), "edBack", "arrow-left", "#e6e6e6", h=36,
+                             tip=tr("Закрити редактор — усі зміни вже збережено"))
         self.btn_back.clicked.connect(lambda: self.close_editor(done=True))
         head.addWidget(self.btn_back)
         head.addSpacing(4)
         self.inp_name = QLineEdit()
         self.inp_name.setObjectName("edName")
         self.inp_name.setMaxLength(40)
-        self.inp_name.setToolTip("Назва макросу — клацніть, щоб змінити")
+        self.inp_name.setToolTip(tr("Назва макросу — клацніть, щоб змінити"))
         self.inp_name.editingFinished.connect(self._rename_from_field)
         head.addWidget(self.inp_name, stretch=1)
-        self.btn_undo = _btn("", "edIcon", "undo", ICON_COLOR, h=34, tip="Скасувати зміну (Ctrl+Z)")
-        self.btn_redo = _btn("", "edIcon", "redo", ICON_COLOR, h=34, tip="Повернути зміну (Ctrl+Y)")
-        self.btn_more = _btn("", "edIcon", "more", ICON_COLOR, h=34, tip="Інші дії з макросом")
+        self.btn_undo = _btn("", "edIcon", "undo", ICON_COLOR, h=34, tip=tr("Скасувати зміну (Ctrl+Z)"))
+        self.btn_redo = _btn("", "edIcon", "redo", ICON_COLOR, h=34, tip=tr("Повернути зміну (Ctrl+Y)"))
+        self.btn_more = _btn("", "edIcon", "more", ICON_COLOR, h=34, tip=tr("Інші дії з макросом"))
         for b in (self.btn_undo, self.btn_redo, self.btn_more):
             b.setFixedWidth(36)
             head.addWidget(b)
@@ -1072,7 +1090,7 @@ class MacroEditorPanel(QFrame):
         # ---------------- режим
         mode_row = QHBoxLayout()
         mode_row.setSpacing(10)
-        cap = QLabel("Як спрацьовує:")
+        cap = QLabel(tr("Як спрацьовує:"))
         cap.setObjectName("edCaption")
         mode_row.addWidget(cap)
         seg = QFrame()
@@ -1083,7 +1101,7 @@ class MacroEditorPanel(QFrame):
         self.mode_group = QButtonGroup(self)
         self.mode_btns = {}
         for i, m in enumerate(MODE_KEYS):
-            b = _btn(MODE_SHORT[m], "segBtn", h=30, tip=MODE_HELP[m])
+            b = _btn(tr(MODE_SHORT[m]), "segBtn", h=30, tip=tr(MODE_HELP[m]))
             b.setCheckable(True)
             self.mode_group.addButton(b, i)
             sl.addWidget(b)
@@ -1103,15 +1121,15 @@ class MacroEditorPanel(QFrame):
         cb = QHBoxLayout(self.cycle_box)
         cb.setContentsMargins(0, 0, 0, 0)
         cb.setSpacing(6)
-        lc = QLabel("Пауза між колами")
+        lc = QLabel(tr("Пауза між колами"))
         lc.setObjectName("edMuted")
         cb.addWidget(lc)
         self.spin_cycle = QSpinBox()
         self.spin_cycle.setRange(1, 60000)
         self.spin_cycle.setSingleStep(10)
-        self.spin_cycle.setSuffix(" мс")
+        self.spin_cycle.setSuffix(tr(" мс"))
         self.spin_cycle.setFixedSize(92, 28)
-        self.spin_cycle.setToolTip("Скільки чекати після останнього кроку, перш ніж почати макрос знову")
+        self.spin_cycle.setToolTip(tr("Скільки чекати після останнього кроку, перш ніж почати макрос знову"))
         self.spin_cycle.editingFinished.connect(self._cycle_edited)
         cb.addWidget(self.spin_cycle)
         help_row.addWidget(self.cycle_box)
@@ -1120,12 +1138,12 @@ class MacroEditorPanel(QFrame):
         # ---------------- інструменти
         tools = QHBoxLayout()
         tools.setSpacing(6)
-        self.btn_rec = _btn("Записати", "recBtn", "record", ICON_DANGER, h=36,
-                            tip="Записати дії: натискайте клавіші й кнопки миші — кроки з'являться в списку. "
-                                "Esc — зупинити")
+        self.btn_rec = _btn(tr("Записати"), "recBtn", "record", ICON_DANGER, h=36,
+                            tip=tr("Записати дії: натискайте клавіші й кнопки миші — кроки з'являться в списку. "
+                                "Esc — зупинити"))
         self.btn_rec.clicked.connect(self.toggle_recording)
         tools.addWidget(self.btn_rec)
-        self.btn_rec_opts = _btn("", "recOpts", "chevron-down", "#ff6b8e", h=36, tip="Налаштування запису")
+        self.btn_rec_opts = _btn("", "recOpts", "chevron-down", "#ff6b8e", h=36, tip=tr("Налаштування запису"))
         self.btn_rec_opts.setFixedWidth(28)
         self.btn_rec_opts.clicked.connect(self._show_rec_menu)
         tools.addWidget(self.btn_rec_opts)
@@ -1135,12 +1153,12 @@ class MacroEditorPanel(QFrame):
         tools.addSpacing(6)
         tools.addWidget(sep)
         tools.addSpacing(6)
-        self.btn_add_keys = _btn("Клавіші", "edTool", "keyboard", h=36,
-                                 tip="Додати натискання клавіші чи комбінації (напр. Ctrl+C)")
-        self.btn_add_text = _btn("Текст", "edTool", "type", h=36, tip="Додати введення тексту")
-        self.btn_add_pause = _btn("Пауза", "edTool", "clock", h=36, tip="Додати паузу між кроками")
-        self.btn_add_mouse = _btn("Миша", "edTool", "mouse", h=36,
-                                  tip="Клік кнопкою миші, прокрутка коліщатком або курсор у точку")
+        self.btn_add_keys = _btn(tr("Клавіші"), "edTool", "keyboard", h=36,
+                                 tip=tr("Додати натискання клавіші чи комбінації (напр. Ctrl+C)"))
+        self.btn_add_text = _btn(tr("Текст"), "edTool", "type", h=36, tip=tr("Додати введення тексту"))
+        self.btn_add_pause = _btn(tr("Пауза"), "edTool", "clock", h=36, tip=tr("Додати паузу між кроками"))
+        self.btn_add_mouse = _btn(tr("Миша"), "edTool", "mouse", h=36,
+                                  tip=tr("Клік кнопкою миші, прокрутка коліщатком або курсор у точку"))
         self.btn_add_keys.clicked.connect(self.add_keys_step)
         self.btn_add_text.clicked.connect(self.add_text_step)
         self.btn_add_pause.clicked.connect(self._show_pause_menu)
@@ -1149,8 +1167,8 @@ class MacroEditorPanel(QFrame):
         for b in self.add_btns:
             tools.addWidget(b)
         tools.addStretch()
-        self.btn_test = _btn("Перевірити", "edTool", "play", ACCENT, h=36,
-                             tip="Виконати макрос один раз через 3 секунди — встигніть перейти у потрібне вікно")
+        self.btn_test = _btn(tr("Перевірити"), "edTool", "play", ACCENT, h=36,
+                             tip=tr("Виконати макрос один раз через 3 секунди — встигніть перейти у потрібне вікно"))
         self.btn_test.clicked.connect(self.toggle_test_run)
         tools.addWidget(self.btn_test)
         root.addLayout(tools)
@@ -1160,10 +1178,12 @@ class MacroEditorPanel(QFrame):
         self.rec_banner.setObjectName("recBanner")
         rb = QHBoxLayout(self.rec_banner)
         rb.setContentsMargins(12, 7, 12, 7)
+        rb.setSpacing(9)
+        rb.addWidget(StatusDot(BTN_DANGER, 9))
         self.lbl_rec = QLabel()
         self.lbl_rec.setObjectName("recText")
         self.lbl_rec.setWordWrap(True)
-        rb.addWidget(self.lbl_rec)
+        rb.addWidget(self.lbl_rec, stretch=1)
         self.rec_banner.hide()
         root.addWidget(self.rec_banner)
 
@@ -1185,8 +1205,8 @@ class MacroEditorPanel(QFrame):
         self.lbl_count = QLabel()
         self.lbl_count.setObjectName("edMuted")
         foot.addWidget(self.lbl_count)
-        self.lbl_hint = ElidedLabel("Перетягуйте кроки мишею · подвійний клік — змінити · Del — видалити · "
-                                    "правий клік — ще")
+        self.lbl_hint = ElidedLabel(tr("Перетягуйте кроки мишею · подвійний клік — змінити · Del — видалити · "
+                                    "правий клік — ще"))
         self.lbl_hint.setObjectName("edHint")
         foot.addWidget(self.lbl_hint, stretch=1)
         self.lbl_status = QLabel()
@@ -1208,6 +1228,7 @@ class MacroEditorPanel(QFrame):
 
         # ---------------- запис / перевірка
         self._stop_sig.connect(self.stop_recording)
+        self._esc_sig.connect(self._cancel_countdown)
         self._play_done.connect(self._on_play_done)
         self.rec_bar = None
         self._rec_timer = QTimer(self)
@@ -1268,7 +1289,7 @@ class MacroEditorPanel(QFrame):
         if self.is_recording:
             self.stop_recording(True)
         self._stop_test()
-        self._countdown_timer.stop()
+        self._cancel_countdown()
         if self.rec_bar is not None:
             self.rec_bar.hide_bar()
         self._rename_from_field()
@@ -1378,7 +1399,7 @@ class MacroEditorPanel(QFrame):
     def _refresh_mode(self):
         m = self.data.get("mode", "One Shot")
         self.mode_btns[m].setChecked(True)
-        self.lbl_mode_help.setText(MODE_HELP[m])
+        self.lbl_mode_help.setText(tr(MODE_HELP[m]))
         self.cycle_box.setVisible(m != "One Shot")
         self.spin_cycle.blockSignals(True)
         self.spin_cycle.setValue(int(self.data.get("cycle_delay", 100)))
@@ -1395,12 +1416,12 @@ class MacroEditorPanel(QFrame):
         ic.setPixmap(icons.pixmap("sparkles", 34, "#3c4549"))
         ic.setAlignment(Qt.AlignmentFlag.AlignCenter)
         lay.addWidget(ic)
-        t = QLabel("Макрос поки порожній")
+        t = QLabel(tr("Макрос поки порожній"))
         t.setAlignment(Qt.AlignmentFlag.AlignCenter)
         t.setStyleSheet("color: #c9d0d4; font-size: 15px; font-weight: bold;")
         lay.addWidget(t)
-        s = QLabel("Натисніть «Записати» й виконайте дії на клавіатурі та миші — кроки з'являться тут.\n"
-                   "Або додавайте кроки по одному кнопками «Клавіші», «Текст», «Пауза», «Миша».")
+        s = QLabel(tr("Натисніть «Записати» й виконайте дії на клавіатурі та миші — кроки з'являться тут.\n"
+                   "Або додавайте кроки по одному кнопками «Клавіші», «Текст», «Пауза», «Миша»."))
         s.setAlignment(Qt.AlignmentFlag.AlignCenter)
         s.setWordWrap(True)
         s.setStyleSheet("color: #6c757a; font-size: 12px;")
@@ -1466,7 +1487,7 @@ class MacroEditorPanel(QFrame):
         ev = self._display_events()
         n = action_count(ev)
         ms = total_ms(ev)
-        self.lbl_count.setText(f"{plural_steps(n)} · ≈ {fmt_ms(ms)}" if n else "Кроків ще немає")
+        self.lbl_count.setText(plural_steps(n) + (f" · ≈ {fmt_ms(ms)}" if ms else "") if n else tr("Кроків ще немає"))
         self.lbl_hint.setVisible(n > 0)
         issue = board_issue(self.data)
         if not n:
@@ -1474,14 +1495,14 @@ class MacroEditorPanel(QFrame):
             self.lbl_status.setToolTip("")
         elif issue is None:
             self.lbl_status.setObjectName("statusOk")
-            self.lbl_status.setText("✓ Працює і без програми")
-            self.lbl_status.setToolTip("Якщо макрос призначено на кнопку, плата виконає його сама — "
-                                       "навіть коли програму закрито або комп'ютер інший.")
+            self.lbl_status.setText(tr("✓ Працює і без програми"))
+            self.lbl_status.setToolTip(tr("Якщо макрос призначено на кнопку, плата виконає його сама — "
+                                       "навіть коли програму закрито або комп'ютер інший."))
         else:
             self.lbl_status.setObjectName("statusPc")
-            self.lbl_status.setText("Лише з програмою")
-            self.lbl_status.setToolTip(f"Плата не може виконати це сама: {issue}.\n"
-                                       "Макрос спрацює, поки програма запущена на цьому комп'ютері.")
+            self.lbl_status.setText(tr("Лише з програмою"))
+            self.lbl_status.setToolTip(tr("Плата не може виконати це сама: {issue}.\n"
+                                       "Макрос спрацює, поки програма запущена на цьому комп'ютері.", issue=issue))
         self.lbl_status.style().unpolish(self.lbl_status)
         self.lbl_status.style().polish(self.lbl_status)
 
@@ -1553,25 +1574,25 @@ class MacroEditorPanel(QFrame):
         for ms in PAUSE_PRESETS:
             m.addAction(fmt_ms(ms), lambda v=ms: self.add_pause(v))
         m.addSeparator()
-        m.addAction("Інша…", self._ask_pause)
+        m.addAction(tr("Інша…"), self._ask_pause)
         m.exec(self.btn_add_pause.mapToGlobal(QPoint(0, self.btn_add_pause.height() + 4)))
 
     def _ask_pause(self):
-        v, ok = QInputDialog.getInt(self, "Пауза", "Тривалість паузи, мс:", 300, 1, 600000, 10)
+        v, ok = QInputDialog.getInt(self, tr("Пауза"), tr("Тривалість паузи, мс:"), 300, 1, 600000, 10)
         if ok:
             self.add_pause(v)
 
     def _show_mouse_menu(self):
         m = self._menu()
-        for kid, text in (("mouse_left", "Клік лівою кнопкою"), ("mouse_right", "Клік правою кнопкою"),
-                          ("mouse_middle", "Клік середньою (коліщатком)"), ("mouse_x1", "Бокова «Назад»"),
-                          ("mouse_x2", "Бокова «Вперед»")):
+        for kid, text in (("mouse_left", tr("Клік лівою кнопкою")), ("mouse_right", tr("Клік правою кнопкою")),
+                          ("mouse_middle", tr("Клік середньою (коліщатком)")), ("mouse_x1", tr("Бокова «Назад»")),
+                          ("mouse_x2", tr("Бокова «Вперед»"))):
             m.addAction(icons.icon("mouse", ICON_MUTED), text, lambda k=kid: self.add_mouse(k))
         m.addSeparator()
-        m.addAction("Прокрутити вгору", lambda: self.add_mouse("mouse_wheel_up"))
-        m.addAction("Прокрутити вниз", lambda: self.add_mouse("mouse_wheel_down"))
+        m.addAction(tr("Прокрутити вгору"), lambda: self.add_mouse("mouse_wheel_up"))
+        m.addAction(tr("Прокрутити вниз"), lambda: self.add_mouse("mouse_wheel_down"))
         m.addSeparator()
-        m.addAction(icons.icon("cursor", ICON_MUTED), "Перемістити курсор у точку…", self.add_move_step)
+        m.addAction(icons.icon("cursor", ICON_MUTED), tr("Перемістити курсор у точку…"), self.add_move_step)
         m.exec(self.btn_add_mouse.mapToGlobal(QPoint(0, self.btn_add_mouse.height() + 4)))
 
     # ================================================================ зміна кроків
@@ -1676,13 +1697,13 @@ class MacroEditorPanel(QFrame):
         self.commit([make_delay(ms) if e.get("type") == "delay" else e for e in self.data["events"]])
 
     def _ask_all_pauses(self):
-        v, ok = QInputDialog.getInt(self, "Усі паузи", "Зробити всі паузи такими, мс:", 100, 1, 600000, 10)
+        v, ok = QInputDialog.getInt(self, tr("Усі паузи"), tr("Зробити всі паузи такими, мс:"), 100, 1, 600000, 10)
         if ok:
             self.set_all_pauses(v)
 
     def clear_steps(self):
-        if self.data["events"] and self.main_app.confirm("Очистити макрос", "Прибрати всі кроки макросу?\n\n"
-                                                         "Це можна скасувати (Ctrl+Z)."):
+        if self.data["events"] and self.main_app.confirm(tr("Очистити макрос"), tr("Прибрати всі кроки макросу?\n\n"
+                                                         "Це можна скасувати (Ctrl+Z).")):
             self.commit([])
 
     # ================================================================ меню
@@ -1697,40 +1718,40 @@ class MacroEditorPanel(QFrame):
                 self.list.clearSelection()
                 item.setSelected(True)
             e = self.data["events"][row]
-            m.addAction("Змінити…", lambda r=row: self.edit_row(r))
+            m.addAction(tr("Змінити…"), lambda r=row: self.edit_row(r))
             if e.get("type") in ("tap", "press", "release"):
-                for kind, text in (("tap", "Натиснути (і відпустити)"), ("press", "Затиснути"),
-                                   ("release", "Відпустити")):
+                for kind, text in (("tap", tr("Натиснути (і відпустити)")), ("press", tr("Затиснути")),
+                                   ("release", tr("Відпустити"))):
                     a = m.addAction(text, lambda r=row, k=kind: self.set_step_kind(r, k))
                     a.setCheckable(True)
                     a.setChecked(e.get("type") == kind)
             m.addSeparator()
-            m.addAction("Додати паузу після", lambda: self.add_pause(100))
-            m.addAction("Дублювати\tCtrl+D", self.duplicate_selected)
-            m.addAction("Вище\tCtrl+↑", lambda: self.move_selected(-1))
-            m.addAction("Нижче\tCtrl+↓", lambda: self.move_selected(1))
+            m.addAction(tr("Додати паузу після"), lambda: self.add_pause(100))
+            m.addAction(tr("Дублювати\tCtrl+D"), self.duplicate_selected)
+            m.addAction(tr("Вище\tCtrl+↑"), lambda: self.move_selected(-1))
+            m.addAction(tr("Нижче\tCtrl+↓"), lambda: self.move_selected(1))
             m.addSeparator()
-            m.addAction(icons.icon("trash", ICON_DANGER), "Видалити\tDel", self.delete_selected)
+            m.addAction(icons.icon("trash", ICON_DANGER), tr("Видалити\tDel"), self.delete_selected)
         else:
-            m.addAction(icons.icon("keyboard", ICON_MUTED), "Додати клавіші…", self.add_keys_step)
-            m.addAction(icons.icon("type", ICON_MUTED), "Додати текст…", self.add_text_step)
-            m.addAction(icons.icon("clock", ICON_MUTED), "Додати паузу 100 мс", lambda: self.add_pause(100))
+            m.addAction(icons.icon("keyboard", ICON_MUTED), tr("Додати клавіші…"), self.add_keys_step)
+            m.addAction(icons.icon("type", ICON_MUTED), tr("Додати текст…"), self.add_text_step)
+            m.addAction(icons.icon("clock", ICON_MUTED), tr("Додати паузу 100 мс"), lambda: self.add_pause(100))
         m.exec(self.list.viewport().mapToGlobal(pos))
 
     def _show_more_menu(self):
         m = self._menu()
         has_pauses = any(e.get("type") == "delay" for e in self.data["events"])
-        a = m.addAction(icons.icon("clock", ICON_MUTED), "Усі паузи однакові…", self._ask_all_pauses)
+        a = m.addAction(icons.icon("clock", ICON_MUTED), tr("Усі паузи однакові…"), self._ask_all_pauses)
         a.setEnabled(has_pauses)
-        a = m.addAction("Прибрати всі паузи", self.remove_all_pauses)
+        a = m.addAction(tr("Прибрати всі паузи"), self.remove_all_pauses)
         a.setEnabled(has_pauses)
         m.addSeparator()
-        m.addAction(icons.icon("copy", ICON_MUTED), "Дублювати макрос",
+        m.addAction(icons.icon("copy", ICON_MUTED), tr("Дублювати макрос"),
                     lambda: self.main_app.duplicate_macro(self.name))
-        a = m.addAction(icons.icon("eraser", ICON_MUTED), "Очистити всі кроки", self.clear_steps)
+        a = m.addAction(icons.icon("eraser", ICON_MUTED), tr("Очистити всі кроки"), self.clear_steps)
         a.setEnabled(bool(self.data["events"]))
         m.addSeparator()
-        m.addAction(icons.icon("trash", ICON_DANGER), "Видалити макрос",
+        m.addAction(icons.icon("trash", ICON_DANGER), tr("Видалити макрос"),
                     lambda: self.main_app.ask_delete_macro(f"MACRO:{self.name}"))
         m.exec(self.btn_more.mapToGlobal(QPoint(self.btn_more.width() - 220, self.btn_more.height() + 4)))
 
@@ -1751,10 +1772,10 @@ class MacroEditorPanel(QFrame):
     def _show_rec_menu(self):
         m = self._menu()
         opts = self.rec_options()
-        for key, text in (("countdown", "Відлік 3 с перед записом"),
-                          ("delays", "Зберігати паузи між діями"),
-                          ("mouse_buttons", "Записувати кнопки й коліщатко миші"),
-                          ("mouse_move", "Записувати рух курсора")):
+        for key, text in (("countdown", tr("Відлік 3 с перед записом")),
+                          ("delays", tr("Зберігати паузи між діями")),
+                          ("mouse_buttons", tr("Записувати кнопки й коліщатко миші")),
+                          ("mouse_move", tr("Записувати рух курсора"))):
             a = m.addAction(text)
             a.setCheckable(True)
             a.setChecked(opts[key])
@@ -1791,31 +1812,61 @@ class MacroEditorPanel(QFrame):
         self._countdown_action = action
         self._countdown = 3
         self._countdown_timer.start()
-        what = "Запис" if action == "rec" else "Відтворення"
-        self._set_banner(f"{what} почнеться через 3 с — перейдіть у потрібне вікно.  Esc — скасувати")
-        self._bar().show_text(f"{what} через 3…", blink=False)
+        self._watch_esc(True)
+        self._show_countdown()
         self._style_rec_btn(countdown=(action == "rec"))
         self._update_buttons()
 
+    def _show_countdown(self):
+        n = self._countdown
+        if self._countdown_action == "rec":
+            banner = tr("Запис почнеться через {n} с — перейдіть у потрібне вікно.  Esc — скасувати", n=n)
+            bar = tr("Запис через {n}…", n=n)
+        else:
+            banner = tr("Макрос виконається через {n} с — перейдіть у потрібне вікно.  Esc — скасувати", n=n)
+            bar = tr("Виконання через {n}…", n=n)
+        self._set_banner(banner)
+        self._bar().show_text(bar, blink=False)
+
+    def _watch_esc(self, on):
+        """Esc під час відліку скасовує його і тоді, коли активне вже інше вікно."""
+        if on == getattr(self, "_esc_watched", False):
+            return
+        self._esc_watched = on
+        try:
+            import keyboard
+            (keyboard.hook if on else keyboard.unhook)(self._esc_hook)
+        except Exception:
+            pass
+
+    def _esc_hook(self, event):
+        try:
+            import keyboard
+            if event.event_type == keyboard.KEY_DOWN and canon_key(event.name) == "esc":
+                self._esc_sig.emit()
+        except Exception:
+            pass
+
     def _countdown_tick(self):
         self._countdown -= 1
-        what = "Запис" if self._countdown_action == "rec" else "Відтворення"
         if self._countdown > 0:
-            self._set_banner(f"{what} почнеться через {self._countdown} с — перейдіть у потрібне вікно.  "
-                             "Esc — скасувати")
-            self._bar().show_text(f"{what} через {self._countdown}…", blink=False)
+            self._show_countdown()
             return
         self._countdown_timer.stop()
+        self._watch_esc(False)
         if self._countdown_action == "rec":
             self.start_recording()
         else:
             self._begin_test()
 
     def _cancel_countdown(self):
+        if not self._countdown_timer.isActive():
+            return
         self._countdown_timer.stop()
+        self._watch_esc(False)
         self.rec_banner.hide()
         if self._play_stop is None:
-            self.btn_test.setText("Перевірити")
+            self.btn_test.setText(tr("Перевірити"))
         if self.rec_bar is not None:
             self.rec_bar.hide_bar()
         self._style_rec_btn()
@@ -1827,11 +1878,11 @@ class MacroEditorPanel(QFrame):
 
     def _style_rec_btn(self, recording=False, countdown=False):
         if recording or countdown:
-            self.btn_rec.setText("Скасувати" if countdown else "Зупинити")
+            self.btn_rec.setText(tr("Скасувати") if countdown else tr("Зупинити"))
             self.btn_rec.setIcon(icons.icon("stop", "#ffffff"))
             self.btn_rec.setProperty("recording", "true")
         else:
-            self.btn_rec.setText("Записати")
+            self.btn_rec.setText(tr("Записати"))
             self.btn_rec.setIcon(icons.icon("record", ICON_DANGER))
             self.btn_rec.setProperty("recording", "false")
         self.btn_rec.style().unpolish(self.btn_rec)
@@ -1940,9 +1991,9 @@ class MacroEditorPanel(QFrame):
             self.render(select=[])
         cnt = action_count(self._live_events)
         clock = f"{secs // 60}:{secs % 60:02d}"
-        self._set_banner(f"● Іде запис  {clock}  ·  {plural_steps(cnt)}.  Виконуйте дії — вони з'являються нижче.  "
-                         "Esc або «Зупинити» — завершити.")
-        self._bar().show_text(f"Запис  {clock}  ·  {plural_steps(cnt)}   ·   Esc — зупинити")
+        self._set_banner(tr("Іде запис  {clock}  ·  {steps}.  Виконуйте дії — вони з'являються нижче.  "
+                         "Esc або «Зупинити» — завершити.", clock=clock, steps=plural_steps(cnt)))
+        self._bar().show_text(tr("Запис  {clock}  ·  {steps}   ·   Esc — зупинити", clock=clock, steps=plural_steps(cnt)))
 
     def stop_recording(self, stopped_by_esc=False):
         if not self.is_recording:
@@ -1986,16 +2037,16 @@ class MacroEditorPanel(QFrame):
             self._cancel_countdown()
         elif action_count(self.data["events"]):
             self._start_countdown("play")
-            self.btn_test.setText("Скасувати")
+            self.btn_test.setText(tr("Скасувати"))
 
     def _begin_test(self):
         self.rec_banner.hide()
         self._play_stop = threading.Event()
         events = copy.deepcopy(self.data["events"])
         stop = self._play_stop
-        self.btn_test.setText("Зупинити")
+        self.btn_test.setText(tr("Зупинити"))
         self.btn_test.setIcon(icons.icon("stop", ACCENT))
-        self._bar().show_text("Відтворення макросу…", blink=True)
+        self._bar().show_text(tr("Відтворення макросу…"), blink=True)
         self._update_buttons()
 
         def run():
@@ -2012,7 +2063,7 @@ class MacroEditorPanel(QFrame):
 
     def _on_play_done(self):
         self._play_stop = None
-        self.btn_test.setText("Перевірити")
+        self.btn_test.setText(tr("Перевірити"))
         self.btn_test.setIcon(icons.icon("play", ACCENT))
         if self.rec_bar is not None:
             self.rec_bar.hide_bar()
@@ -2024,8 +2075,8 @@ class MacroEditorPanel(QFrame):
         compact = self.width() < self.COMPACT_W
         if compact != self._compact:
             self._compact = compact
-            labels = {self.btn_add_keys: "Клавіші", self.btn_add_text: "Текст", self.btn_add_pause: "Пауза",
-                      self.btn_add_mouse: "Миша"}
+            labels = {self.btn_add_keys: tr("Клавіші"), self.btn_add_text: tr("Текст"), self.btn_add_pause: tr("Пауза"),
+                      self.btn_add_mouse: tr("Миша")}
             for b, t in labels.items():
                 b.setText("" if compact else t)
                 b.setFixedWidth(40 if compact else b.sizeHint().width() + 4)

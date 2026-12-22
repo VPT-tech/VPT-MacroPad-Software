@@ -129,7 +129,7 @@ def test_other_file_uses_native_windows_dialog(qapp, monkeypatch):
 def test_quick_text_field_grows_then_scrolls(window, qapp):
     from PySide6.QtCore import Qt
     from PySide6.QtTest import QTest
-    window.switch_tab("Клавіатура")
+    window.switch_tab("keyboard")
     e = window.inp_quick_text
     process_events_for(qapp, 50)
     h1 = e.height()
@@ -151,4 +151,4 @@ def test_quick_text_field_grows_then_scrolls(window, qapp):
     QTest.keyClick(e, Qt.Key.Key_Return)                                    # Enter — додати
     assert window.config["RECENTS"]["TEXT"][-1] == "Привіт\nсвіт"
     assert e.toPlainText() == ""
-    assert window.get_fname("TEXT:Привіт\nсвіт") == "Текст: Привіт ↵ с…"
+    assert window.get_fname("TEXT:Привіт\nсвіт") == "Текст: Привіт ↵ світ"

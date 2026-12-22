@@ -1,6 +1,8 @@
 # config.py
 import os
 
+from i18n import N_
+
 APPDATA_DIR = os.getenv('APPDATA', os.path.expanduser("~"))
 CONFIG_FILE = os.path.join(APPDATA_DIR, "macropad_config.json")
 APP_PATH_CACHE = {}
@@ -15,78 +17,78 @@ BTN_DANGER = "#ff3366"
 
 # Режими макросу: внутрішні значення (у конфігу та прошивці) -> назви в інтерфейсі
 MACRO_MODE_LABELS = {
-    "One Shot": "Один раз",
-    "Repeat while held": "Повторювати, поки тримаю",
-    "Toggle": "Увімк / вимк повтор",
+    "One Shot": N_("Один раз"),
+    "Repeat while held": N_("Повторювати, поки тримаю"),
+    "Toggle": N_("Увімк / вимк повтор"),
 }
 MACRO_MODE_KEYS = list(MACRO_MODE_LABELS)
 
 FRIENDLY_NAMES = {
-    "NONE": "НЕ ПРИЗНАЧЕНО",
-    "ENC:VOL": "Гучність системи",
-    "ENC:SCROLL": "Прокрутка",
-    "ENC:BRIGHTNESS": "Яскравість монітора",
-    "ENC:ZOOM": "Масштаб",
-    "ENC:TIMELINE": "Таймлайн (← / →)",      # прибрано зі списку, лишилось для старих конфігів
-    "ENC:BRUSH": "Розмір пензля ([ / ])",    # прибрано зі списку, лишилось для старих конфігів
-    "ENC:UNDO_REDO": "Скасувати / повторити",
-    "ENC:MODE_TOGGLE": "Перемкнути режим крутилки",
-    "SYS:SLEEP": "Режим сну",
-    "SYS:SNIP": "Знімок екрана",
-    "SYS:TASK": "Диспетчер завдань",
-    "SYS:DESKTOP": "Згорнути всі вікна",
-    "SYS:LOCK": "Заблокувати ПК",
-    "SYS:PROFILE_NEXT": "Наступний профіль",
-    "SYS:PROFILE_PREV": "Попередній профіль",
-    "MED:PLAY": "Пауза / відтворення",
-    "MED:NEXT": "Наступний трек",
-    "MED:PREV": "Попередній трек",
-    "MED:MUTE": "Вимкнути звук",
-    "MED:MIC_MUTE": "Вимкнути мікрофон",
-    "MED:VOL_UP": "Гучність +",
-    "MED:VOL_DOWN": "Гучність −",
-    "HOTKEY:ctrl+c": "Копіювати",
-    "HOTKEY:ctrl+v": "Вставити",
-    "HOTKEY:ctrl+x": "Вирізати",
-    "HOTKEY:ctrl+z": "Скасувати",
-    "HOTKEY:ctrl+a": "Виділити все",
-    "HOTKEY:ctrl+s": "Зберегти",
-    "HOTKEY:alt+f4": "Закрити вікно",
-    "HOTKEY:ctrl+y": "Повторити",
-    "HOTKEY:ctrl+f": "Пошук",
-    "HOTKEY:alt+tab": "Перемкнути вікно",
-    "HOTKEY:win+e": "Провідник",
-    "HOTKEY:ctrl+0": "Масштаб 100%",
-    "HOTKEY:ctrl+t": "Нова вкладка",
-    "HOTKEY:ctrl+w": "Закрити вкладку",
-    "HOTKEY:ctrl+tab": "Наступна вкладка",
-    "HOTKEY:ctrl+shift+tab": "Попередня вкладка",
-    "HOTKEY:mouse_middle": "Середня кнопка миші",
+    "NONE": N_("НЕ ПРИЗНАЧЕНО"),
+    "ENC:VOL": N_("Гучність системи"),
+    "ENC:SCROLL": N_("Прокрутка"),
+    "ENC:BRIGHTNESS": N_("Яскравість монітора"),
+    "ENC:ZOOM": N_("Масштаб"),
+    "ENC:TIMELINE": N_("Таймлайн (← / →)"),      # прибрано зі списку, лишилось для старих конфігів
+    "ENC:BRUSH": N_("Розмір пензля ([ / ])"),    # прибрано зі списку, лишилось для старих конфігів
+    "ENC:UNDO_REDO": N_("Скасувати / повторити"),
+    "ENC:MODE_TOGGLE": N_("Перемкнути режим крутилки"),
+    "SYS:SLEEP": N_("Режим сну"),
+    "SYS:SNIP": N_("Знімок екрана"),
+    "SYS:TASK": N_("Диспетчер завдань"),
+    "SYS:DESKTOP": N_("Згорнути всі вікна"),
+    "SYS:LOCK": N_("Заблокувати ПК"),
+    "SYS:PROFILE_NEXT": N_("Наступний профіль"),
+    "SYS:PROFILE_PREV": N_("Попередній профіль"),
+    "MED:PLAY": N_("Пауза / відтворення"),
+    "MED:NEXT": N_("Наступний трек"),
+    "MED:PREV": N_("Попередній трек"),
+    "MED:MUTE": N_("Вимкнути звук"),
+    "MED:MIC_MUTE": N_("Вимкнути мікрофон"),
+    "MED:VOL_UP": N_("Гучність +"),
+    "MED:VOL_DOWN": N_("Гучність −"),
+    "HOTKEY:ctrl+c": N_("Копіювати"),
+    "HOTKEY:ctrl+v": N_("Вставити"),
+    "HOTKEY:ctrl+x": N_("Вирізати"),
+    "HOTKEY:ctrl+z": N_("undo::Скасувати"),
+    "HOTKEY:ctrl+a": N_("Виділити все"),
+    "HOTKEY:ctrl+s": N_("Зберегти"),
+    "HOTKEY:alt+f4": N_("Закрити вікно"),
+    "HOTKEY:ctrl+y": N_("Повторити"),
+    "HOTKEY:ctrl+f": N_("Пошук"),
+    "HOTKEY:alt+tab": N_("Перемкнути вікно"),
+    "HOTKEY:win+e": N_("Провідник"),
+    "HOTKEY:ctrl+0": N_("Масштаб 100%"),
+    "HOTKEY:ctrl+t": N_("Нова вкладка"),
+    "HOTKEY:ctrl+w": N_("Закрити вкладку"),
+    "HOTKEY:ctrl+tab": N_("Наступна вкладка"),
+    "HOTKEY:ctrl+shift+tab": N_("Попередня вкладка"),
+    "HOTKEY:mouse_middle": N_("Середня кнопка миші"),
     "HOTKEY:backspace": "Backspace",
-    "HOTKEY:left": "Стрілка ←",
-    "HOTKEY:right": "Стрілка →",
-    "HOTKEY:up": "Стрілка ↑",
-    "HOTKEY:down": "Стрілка ↓",
+    "HOTKEY:left": N_("Стрілка ←"),
+    "HOTKEY:right": N_("Стрілка →"),
+    "HOTKEY:up": N_("Стрілка ↑"),
+    "HOTKEY:down": N_("Стрілка ↓"),
     "HOTKEY:num enter": "Num Enter",
     "CMD:start spotify:": "Spotify",
-    "EXT:YT_FWD": "Ютуб: Вперед",
-    "EXT:YT_BACK": "Ютуб: Назад",
-    "EXT:YT_PLAYPAUSE": "Ютуб: пауза / відтворення",
-    "EXT:YT_NEXT": "Ютуб: Наступне відео",
-    "EXT:YT_PREV": "Ютуб: Попереднє відео",
-    "EXT:YT_RESTART": "Ютуб: На початок",
-    "EXT:YT_VOL_UP": "Ютуб: Гучність +",
-    "EXT:YT_VOL_DOWN": "Ютуб: Гучність −",
-    "EXT:YT_MUTE": "Ютуб: Звук вкл / викл",
-    "EXT:YT_SPEED_UP": "Ютуб: Швидкість +",
-    "EXT:YT_SPEED_DOWN": "Ютуб: Швидкість −",
-    "EXT:YT_SPEED_RESET": "Ютуб: Швидкість 1×",
-    "EXT:YT_CAPTIONS": "Ютуб: Субтитри",
-    "EXT:YT_THEATER": "Ютуб: Режим кінотеатру",
-    "EXT:YT_LIKE": "Ютуб: Лайк",
-    "ENC:YT_SEEK": "Ютуб: Перемотка",
-    "ENC:YT_VOL": "Ютуб: Гучність плеєра",
-    "ENC:YT_SPEED": "Ютуб: Швидкість"
+    "EXT:YT_FWD": N_("YouTube: вперед"),
+    "EXT:YT_BACK": N_("YouTube: назад"),
+    "EXT:YT_PLAYPAUSE": N_("YouTube: пауза / відтворення"),
+    "EXT:YT_NEXT": N_("YouTube: наступне відео"),
+    "EXT:YT_PREV": N_("YouTube: попереднє відео"),
+    "EXT:YT_RESTART": N_("YouTube: на початок"),
+    "EXT:YT_VOL_UP": N_("YouTube: гучність +"),
+    "EXT:YT_VOL_DOWN": N_("YouTube: гучність −"),
+    "EXT:YT_MUTE": N_("YouTube: звук вкл / викл"),
+    "EXT:YT_SPEED_UP": N_("YouTube: швидкість +"),
+    "EXT:YT_SPEED_DOWN": N_("YouTube: швидкість −"),
+    "EXT:YT_SPEED_RESET": N_("YouTube: швидкість 1×"),
+    "EXT:YT_CAPTIONS": N_("YouTube: субтитри"),
+    "EXT:YT_THEATER": N_("YouTube: режим кінотеатру"),
+    "EXT:YT_LIKE": N_("YouTube: лайк"),
+    "ENC:YT_SEEK": N_("YouTube: перемотка"),
+    "ENC:YT_VOL": N_("YouTube: гучність плеєра"),
+    "ENC:YT_SPEED": N_("YouTube: швидкість")
 }
 
 # Дії YouTube для кнопок: значення дії -> команда розширенню браузера (WebSocket).
@@ -155,7 +157,7 @@ VK_MAP = {
     '`': 0xC0, '-': 0xBD, '=': 0xBB, '[': 0xDB, ']': 0xDD, '\\': 0xDC,
     ';': 0xBA, "'": 0xDE, ',': 0xBC, '.': 0xBE, '/': 0xBF,
     'print screen': 0x2C, 'caps lock': 0x14, 'num lock': 0x90, 'scroll lock': 0x91,
-    'menu': 0x5D, 'playpause': 0xB3, 'nexttrack': 0xB0, 'prevtrack': 0xB1,
+    'pause': 0x13, 'menu': 0x5D, 'playpause': 0xB3, 'nexttrack': 0xB0, 'prevtrack': 0xB1,
     'volumemute': 0xAD, 'volumeup': 0xAF, 'volumedown': 0xAE, '*': 0x6A, '+': 0x6B,
     'num 0': 0x60, 'num 1': 0x61, 'num 2': 0x62, 'num 3': 0x63,
     'num 4': 0x64, 'num 5': 0x65, 'num 6': 0x66, 'num 7': 0x67,
@@ -172,7 +174,7 @@ ARDUINO_HID_KEY_MAP = {
     'esc': 0xB1, 'tab': 0xB3, 'caps lock': 0xC1, 'enter': 0xB0, 'backspace': 0xB2,
     'insert': 0xD1, 'delete': 0xD4, 'home': 0xD2, 'end': 0xD5, 'page up': 0xD3, 'page down': 0xD6,
     'up': 0xDA, 'down': 0xD9, 'left': 0xD8, 'right': 0xD7, 'print screen': 0xCE, 'space': 0x20,
-    'menu': 0xED, 'scroll lock': 0xCF,
+    'menu': 0xED, 'scroll lock': 0xCF, 'pause': 0xD0,
     'f1': 0xC2, 'f2': 0xC3, 'f3': 0xC4, 'f4': 0xC5, 'f5': 0xC6, 'f6': 0xC7,
     'f7': 0xC8, 'f8': 0xC9, 'f9': 0xCA, 'f10': 0xCB, 'f11': 0xCC, 'f12': 0xCD,
     'f13': 0xF0, 'f14': 0xF1, 'f15': 0xF2, 'f16': 0xF3, 'f17': 0xF4, 'f18': 0xF5,
@@ -292,8 +294,8 @@ def _btn(tap="NONE", dtap="NONE", hold="NONE"):
 #     (усі три профілі вбудовані у прошивку, тож нова плата працює ще до встановлення програми;
 #     tests/test_profiles.py перевіряє, що таблиці у прошивці збігаються з цими профілями).
 BUILTIN_PRESETS = {
-    "Медіа": {
-        "name": "Медіа",
+    N_("Медіа"): {
+        "name": N_("Медіа"),
         "app_bind": "",
         "actions": {
             "BTN_1": _btn("MED:PREV"),
@@ -337,8 +339,8 @@ BUILTIN_PRESETS = {
             "ENC_3_SW": _btn("HOTKEY:backspace", hold="SYS:PROFILE_NEXT"),
         },
     },
-    "Офіс і браузер": {
-        "name": "Офіс і браузер",
+    N_("Офіс і браузер"): {
+        "name": N_("Офіс і браузер"),
         "app_bind": "",
         "actions": {
             "BTN_1": _btn("HOTKEY:ctrl+c"),
@@ -398,15 +400,15 @@ def profile_to_hw_specs(prof, standalone=False, enc_mode_indices=None):
     enc_mode_indices = enc_mode_indices or {}
     specs = {}
     for bid in HW_BUTTON_IDS:
-        tr = profile_button_triggers(prof, bid)
-        slot_specs = {k: action_to_hid_spec(v) for k, v in tr.items()}
+        trig = profile_button_triggers(prof, bid)
+        slot_specs = {k: action_to_hid_spec(v) for k, v in trig.items()}
         any_serial = any(sp == "SERIAL" for sp in slot_specs.values())
         for slot_key, slot_name in HW_SLOTS:
             sp = slot_specs[slot_key]
             if standalone:
                 if sp == "SERIAL":
                     sp = "NONE"
-            elif any_serial and tr[slot_key] != "NONE":
+            elif any_serial and trig[slot_key] != "NONE":
                 sp = "SERIAL"
             specs[f"{bid}:{slot_name}"] = sp
     for i in range(1, 4):
@@ -446,8 +448,10 @@ QPushButton#swBtn {{ background-color: {BG_PANEL}; border-radius: 5px; font-size
 QPushButton#swBtn[active="true"] {{ border: 2px solid {ACCENT}; }}
 QPushButton#assignBtn {{ background-color: {BG_HOVER}; border: none; font-size: 14px; }}
 QPushButton#assignBtn[ready="true"] {{ background-color: {ACCENT}; color: {BG_MAIN}; }}
-QPushButton#delBtn {{ background-color: transparent; border: 1px solid {BTN_DANGER}; color: {BTN_DANGER}; border-radius: 5px; font-size: 16px; padding: 5px; }}
-QPushButton#delBtn:hover {{ background-color: {BTN_DANGER}; color: white; }}
+QPushButton#rowEditBtn, QPushButton#rowDelBtn {{ background: transparent; border: 1px solid #2c2c2c; border-radius: 5px; padding: 0px; }}
+QPushButton#rowEditBtn:hover {{ background-color: {BG_HOVER}; border: 1px solid {ACCENT}; }}
+QPushButton#rowEditBtn[editing="true"] {{ background-color: rgba(0, 229, 255, 0.10); border: 1px solid {ACCENT}; }}
+QPushButton#rowDelBtn:hover {{ background: rgba(255, 51, 102, 0.2); border: 1px solid {BTN_DANGER}; }}
 QPushButton#actionBtn {{ background-color: transparent; border: 1px solid #2c2c2c; text-align: left; padding: 8px 12px;
                          font-weight: normal; font-size: 13px; }}
 QPushButton#actionBtn[dial="true"] {{ padding-right: 32px; }}
@@ -466,9 +470,6 @@ QPushButton#stepBtn:hover {{ border: 1px solid #555; }}
 QPushButton#newMacroBtn {{ background-color: #0e1b1d; border: 1px dashed rgba(0, 229, 255, 0.55);
                            color: {ACCENT}; font-size: 14px; border-radius: 8px; }}
 QPushButton#newMacroBtn:hover {{ background-color: #10292d; border: 1px solid {ACCENT}; }}
-QPushButton#macroEditBtn {{ background: transparent; border: 1px solid #333; border-radius: 5px; padding: 0px; }}
-QPushButton#macroEditBtn:hover {{ background-color: {BG_HOVER}; border: 1px solid {ACCENT}; }}
-QPushButton#macroEditBtn[editing="true"] {{ background-color: rgba(0, 229, 255, 0.10); border: 1px solid {ACCENT}; }}
 
 QComboBox {{ background-color: #1a1a1a; border: 1px solid #444; color: #ffffff; border-radius: 5px; padding: 8px; font-size: 14px; }}
 QComboBox:hover {{ border: 1px solid #666; }}
