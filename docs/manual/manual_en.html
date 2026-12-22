@@ -140,7 +140,7 @@
     <li><span class="m">6</span><b>Press type</b>: click, double click or hold.</li>
     <li><span class="m">7</span><b>Assign</b> — saves the selected action to the selected button.</li>
     <li><span class="m">8</span><b>Macropad layout</b>: 9 buttons and 3 dials. Click to select, right-click for a menu.</li>
-    <li><span class="m">9</span><b>Profiles</b>: click to switch, “+” for a new one or an import, right-click for the profile menu.</li>
+    <li><span class="m">9</span><b>Profiles</b>: click to switch, “+ Add” for a new one or an import, right-click for the profile menu.</li>
   </ul>
   <div class="tip"><b>Layout buttons</b> show the icon and name of the assigned action (for apps — the app icon), and the
     center of a dial shows its current mode. <b>Dots</b> in the corner of a button show what is assigned:
@@ -151,7 +151,7 @@
 <!-- ======================================================= 4 -->
 <section class="chapter">
   <h2 id="s4"><span class="pm">@@s4@@</span><span class="n">4</span>Assigning an action to a button</h2>
-  <figure class="center"><img class="w60" src="img_en/assign_steps.png" alt="Assigning: button, action, Assign" style="margin:0 auto"></figure>
+  <figure class="center"><img class="w80" src="img_en/assign_steps.png" alt="Assigning: button, action, Assign" style="margin:0 auto"></figure>
   <ol class="steps">
     <li><b>Click a button on the layout</b> — it lights up. For a dial, click the zone you need (chapter <a href="#s5">5</a>).</li>
     <li><b>Select an action</b> in the list on the left. A summary appears below the press types, e.g.
@@ -165,10 +165,14 @@
     the selection.</p>
   <p><b>See what is assigned:</b> the action name is right on the button; hover it to see all its actions
     (click, double click, hold).
-    <b>Remove an action:</b> right-click the button → <span class="ui">Remove assignment</span>. If a button has several
-    actions, the menu lets you remove each one separately (e.g. only the hold).</p>
+    <b>Remove an action:</b> select the button and press <kbd>Del</kbd>, or right-click it → <span class="ui">Remove
+    assignment</span>. If a button has several actions, the menu lets you remove each one separately (e.g. only the hold).</p>
+  <div class="tip"><b>Made a mistake?</b> <kbd>Ctrl</kbd>+<kbd>Z</kbd> undoes the last change to your assignments and
+    <kbd>Ctrl</kbd>+<kbd>Y</kbd> brings it back; you can go many steps back. When you remove something, an
+    <span class="ui">Undo</span> button also appears at the bottom of the window for a few seconds. Clearing a profile or
+    loading a ready-made set can be undone too.</div>
 
-  <h3 id="s4-triggers"><span class="pm">@@s4-triggers@@</span>Click, double click, hold</h3>
+  <h3 id="s4-triggers" style="break-before: page; margin-top: 0"><span class="pm">@@s4-triggers@@</span>Click, double click, hold</h3>
   <div class="row">
     <div>
       <p>One button (or pressing a dial) can do up to three different things. Before selecting an action, choose what it
@@ -430,12 +434,13 @@
   <div class="row">
     <div>
       <p>A profile is a separate set of assignments for all buttons and dials — for example one for work and another for
-        games or video editing. Profiles are shown as numbers on the right; hover one to see its name.</p>
+        games or video editing. The list of profiles is to the right of the layout. In a narrow window only the numbers
+        are shown: hover them and the list opens with names. A chain icon means the profile is linked to an app.</p>
       <ul>
-        <li><b>Switch:</b> click a number, use the tray icon menu, or a macropad button with the
+        <li><b>Switch:</b> click a profile, use the tray icon menu, or a macropad button with the
           “Next profile” / “Go to profile” action.</li>
-        <li><b>Create or import from a file:</b> the <b>+</b> button below the numbers.</li>
-        <li><b>Profile menu:</b> right-click a number. The app asks before deleting or clearing a profile.</li>
+        <li><b>Create or import from a file:</b> the <b>+ Add</b> button below the list.</li>
+        <li><b>Profile menu:</b> right-click a profile. The app asks before deleting or clearing a profile.</li>
       </ul>
       <p>The active profile is remembered and stays the same after a restart (and on the macropad itself).</p>
     </div>
@@ -448,7 +453,7 @@
     <tr><td class="k">Link to an app (.exe)</td><td>Automatic switching: the profile turns on when you switch to that app
       (e.g. <i>photoshop.exe</i>), and the previous one comes back when you leave it. Pick the app from the list of open
       ones or type its process name; an empty field removes the link. One app — one profile.</td></tr>
-    <tr><td class="k">Rename</td><td>The profile name (shown on hover, in the tray and in the OSD).</td></tr>
+    <tr><td class="k">Rename</td><td>The profile name (shown in the list, in the tray and in the OSD).</td></tr>
     <tr><td class="k">Duplicate profile</td><td>A copy of the profile — handy for making a variation.</td></tr>
     <tr><td class="k">Export profile (.json)</td><td>Saves the profile to a file — for a backup, another PC or sharing. The
       macros and launch groups it uses are included. To load a file: <b>+</b> → “Import a profile from a file”.</td></tr>

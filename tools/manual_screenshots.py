@@ -357,7 +357,7 @@ def main():
     pf = w.ui_profiles[0]
     pr = widget_rect(w, w.profiles_scroll)
     pm = grab_popup_after(400, lambda: pf.show_menu(pf.mapToGlobal(QPoint(0, 20))), w,
-                          QRect(pr.right() - 350, pr.top() - 20, 360, 440))
+                          QRect(pr.left() - 262, pr.top() - 20, 262 + pf.width() + 14, 360))
     save(pm, "profile_menu")
 
     # 13. Налаштування

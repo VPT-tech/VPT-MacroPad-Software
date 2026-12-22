@@ -46,6 +46,15 @@ def _accel_from_flags(flags):
     return None
 
 
+def macro_seconds(raw):
+    """Скільки приблизно триває макрос: сума пауз і трохи на кожен крок."""
+    from macro_editor import load_macro, total_ms
+    if not raw:
+        return 0.0
+    events = load_macro(raw)["events"]
+    return total_ms(events) / 1000.0 + 0.03 * len(events)
+
+
 class ActionExecutor(QObject):
     # Фактична яскравість монітора (з воркера яскравості -> GUI-потік)
     brightness_synced = Signal(float)
@@ -68,6 +77,10 @@ class ActionExecutor(QObject):
         self._hold_timers = {}     # key -> QTimer
         self._dtap_timers = {}     # key -> QTimer
         self._tap_counts = {}
+
+        # Для macropad_active: доки може тривати натиснуте на макропаді і що на ньому тримають
+        self._active_until = 0.0
+        self._held = {}
 
         # Стан для Temporary Layer Hold (Shift-режим профілів)
         self._temp_profile_holds = {}  # key -> previous_profile_idx
@@ -324,6 +337,33 @@ class ActionExecutor(QObject):
             elif not hw_handled:
                 self.execute_btn_action(center_act, base_enc, is_pressed=True, is_released=True)
 
+    # ------------------------------------------------------------------ чи друкує зараз макропад
+    ACTIVE_TAIL_SEC = 0.7        # подвійний клік і утримання спрацьовують із затримкою після натискання
+
+    def _note_activity(self, key=None, pressed=None):
+        tail = self.ACTIVE_TAIL_SEC
+        if pressed:
+            self._held[key] = time.monotonic()
+        elif pressed is False:
+            self._held.pop(key, None)
+        if key is not None:
+            # Макрос плата виконує сама й довго: увесь цей час клавіші надходять від неї
+            for act in self.app.get_button_triggers(key).values():
+                if act.startswith("MACRO:"):
+                    raw = self.app.config.get("MACROS", {}).get(act.split(":", 1)[1])
+                    tail = max(tail, self.ACTIVE_TAIL_SEC + min(60.0, macro_seconds(raw)))
+        self._active_until = max(self._active_until, time.monotonic() + tail)
+
+    def macropad_active(self):
+        """Клавіші, що надходять зараз, може натискати сам макропад (або макрос), а не людина на
+        клавіатурі. Windows їх не розрізняє, тож питаємо події, які плата надсилає окремо."""
+        with self._macros_lock:
+            running = any(not ev.is_set() for ev in self.running_macros.values())
+        now = time.monotonic()
+        # 30 с — запобіжник: якщо подія відпускання загубилась, клавіші вікна не «помруть» назавжди
+        held = any(now - since < 30.0 for since in self._held.values())
+        return running or held or now < self._active_until
+
     # ------------------------------------------------------------------ вхідні події
     @Slot(str, int)
     def execute(self, raw, proto=1):
@@ -335,6 +375,7 @@ class ActionExecutor(QObject):
             if base.endswith("_FIRED"):
                 key = base[:-len("_FIRED")]
                 if key in BUTTON_IDS:
+                    self._note_activity(key)
                     slot = next((f.lower() for f in flags if f in ("TAP", "DTAP", "HOLD")), "tap")
                     self._on_hw_fired(key, slot)
                 return
@@ -343,6 +384,7 @@ class ActionExecutor(QObject):
                 if base.endswith(sfx):
                     enc = base[:-len(sfx)]
                     if enc in ENC_IDS:
+                        self._note_activity()
                         self.hw_activity.emit(enc, "right" if is_r else "left")
                         self._handle_rotation(enc, is_r, hw, _accel_from_flags(flags) if proto >= 2 else None)
                     return
@@ -354,6 +396,7 @@ class ActionExecutor(QObject):
             else:
                 return
             if key in BUTTON_IDS:
+                self._note_activity(key, is_pressed)
                 self.hw_activity.emit(key, "press" if is_pressed else "release")
                 self._handle_button_event(key, is_pressed, not is_pressed, hw)
         except Exception:
@@ -493,6 +536,7 @@ class ActionExecutor(QObject):
             except Exception:
                 pass
         self._press_ctx.clear()
+        self._held.clear()
         for timers in (self._hold_timers, self._dtap_timers):
             for key in list(timers):
                 self._stop_timer(timers, key)

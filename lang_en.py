@@ -405,6 +405,16 @@ EN = {
     "Видалити призначення": "Remove assignment",
     "Прибрати всі призначення": "Remove all assignments",
     "Прибрати {slot}: «{action}»": "Remove {slot}: “{action}”",
+    "{part}: призначення прибрано": "{part}: assignment removed",
+    "{part}: режим «{action}»": "{part}: “{action}” mode",
+    "{part}: залишено один режим": "{part}: only one mode left",
+    "Профіль «{name}» очищено": "Profile “{name}” cleared",
+    "Профіль «{name}»: набір «{preset}»": "Profile “{name}”: “{preset}” set",
+    "Скасовано · {what}": "Undone · {what}",
+    "Повернуто · {what}": "Redone · {what}",
+    "redo::Повернути": "Redo",
+    "Немає змін, які можна скасувати": "Nothing to undo",
+    "Немає змін, які можна повернути": "Nothing to redo",
 
     # режими крутилки
     "Режими:": "Modes:",
@@ -780,9 +790,11 @@ EN = {
         "react to, then pick the action.",
     "Збережіть призначення": "Save the assignment",
     "Коли вибрано кнопку й дію, натисніть <b>«Призначити»</b> — і кнопка одразу почне працювати.<br><br>"
-    "Щоб прибрати дію, клікніть кнопку макета <b>правою кнопкою миші</b> → «Видалити призначення».":
+    "Прибрати дію: виберіть кнопку макета й натисніть <b>Del</b> (або правий клік → «Видалити "
+    "призначення»). Помилились — <b>Ctrl+Z</b> усе поверне.":
         "With a button and an action selected, press <b>“Assign”</b> — the button starts working right away."
-        "<br><br>To remove an action, <b>right-click</b> the layout button → “Remove assignment”.",
+        "<br><br>To remove an action, select the layout button and press <b>Del</b> (or right-click → “Remove "
+        "assignment”). Made a mistake? <b>Ctrl+Z</b> brings it back.",
     "Профіль — окремий набір призначень, напр. для ігор, монтажу чи роботи. Клік — увімкнути профіль, "
     "<b>«+»</b> — створити новий.<br><br><b>Правий клік</b> по профілю відкриває меню: перейменувати, "
     "прив'язати до програми (.exe) для автоперемикання, дублювати, експорт / імпорт, готові набори.":

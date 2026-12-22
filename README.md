@@ -7,6 +7,7 @@
 | `main.py` | Точка входу (single-instance, трей, журнали аварій у `%APPDATA%`) |
 | `main_window.py` | Головне вікно, профілі, синхронізація прив'язок із платою |
 | `board_sync.py` | Перетворення профілів і макросів у формат пам'яті плати (прошивка ≥ 1.3) |
+| `history.py` | Скасування і повернення змін призначень (Ctrl+Z / Ctrl+Y) |
 | `action_executor.py` | Виконання дій: Tap / Double-Tap / Hold, енкодери, макроси |
 | `threads.py` | Фонові потоки: Serial, аудіо-мікшер, активне вікно, WebSocket (YouTube) |
 | `widgets.py`, `config.py`, `utils.py`, `updater.py` | UI-віджети, пресети/мапінги, WinAPI-утиліти, оновлення |

@@ -502,27 +502,36 @@ QMenu::icon {{ padding-left: 8px; }}
 QMenu::item:selected {{ background-color: #333333; color: #ffffff; }}
 QMenu::item:selected#danger {{ background-color: {BTN_DANGER}; color: white; }}
 
+"""
+
+# Те, що може лежати поверх макета, — власною таблицею: права панель має прозорий фон, і він
+# переходить на всіх нащадків (крізь список профілів і повідомлення просвічували б кнопки).
+OVERLAY_STYLE = f"""
 QFrame#profileFrame {{ background-color: {BG_PANEL}; border: 1px solid #333; border-radius: 8px; }}
-QFrame#profileFrame[active="true"] {{ background-color: transparent; border: 2px solid {ACCENT}; }}
+QFrame#profileFrame[active="true"] {{ background-color: #0b1518; border: 2px solid {ACCENT}; }}
 QFrame#profileFrame:hover {{ border: 1px solid {ACCENT}; background-color: {BG_HOVER}; }}
-QFrame#profileFrame[active="true"]:hover {{ background-color: rgba(0, 229, 255, 0.05); }}
+QFrame#profileFrame[active="true"]:hover {{ background-color: #0e1d21; border: 2px solid {ACCENT}; }}
 QLabel#profileNum {{ font-size: 16px; font-weight: bold; color: {TEXT_MAIN}; background: transparent; border: none; }}
 QLabel#profileNum[active="true"] {{ color: {ACCENT}; }}
-QLabel#profileName {{ font-size: 14px; font-weight: bold; color: {TEXT_MAIN}; background: transparent; border: none; padding-right: 10px; }}
+QLabel#profileName {{ font-size: 14px; font-weight: 600; color: #d5dbe1; background: transparent; border: none; }}
 QLabel#profileName[active="true"] {{ color: {ACCENT}; }}
 QPushButton#addProfileBtn {{
     background-color: transparent;
     border: 1px dashed #444;
     border-radius: 8px;
     color: #888;
-    font-size: 26px;
-    font-family: Arial;
-    padding: 0px 0px 3px 1px;
-    font-weight: normal;
+    font-size: 14px;
+    font-weight: 600;
 }}
 QPushButton#addProfileBtn:hover {{
     border: 1px solid {ACCENT};
     color: {ACCENT};
     background-color: rgba(0, 229, 255, 0.1);
 }}
+QFrame#profilesDrawer {{ background-color: #101010; border: 1px solid #2a2a2a; border-radius: 12px; }}
+QFrame#toast {{ background-color: #1b1d20; border: 1px solid #3a3f45; border-radius: 10px; }}
+QLabel#toastText {{ color: {TEXT_MAIN}; font-size: 13px; background: transparent; border: none; }}
+QFrame#toast QLabel {{ background: transparent; border: none; }}
+QPushButton#toastBtn {{ color: {ACCENT}; background: transparent; border: none; border-radius: 6px; font-size: 13px; font-weight: 700; padding: 6px 10px; }}
+QPushButton#toastBtn:hover {{ background-color: rgba(0, 229, 255, 0.12); }}
 """

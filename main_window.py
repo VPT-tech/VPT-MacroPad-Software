@@ -10,7 +10,7 @@ import logging
 
 from PySide6.QtWidgets import (QMainWindow, QWidget, QVBoxLayout, QHBoxLayout,
                              QPushButton, QLabel, QStackedWidget, QScrollArea,
-                             QFrame, QLineEdit, QFileDialog, QFileIconProvider,
+                             QFrame, QLineEdit, QPlainTextEdit, QFileDialog, QFileIconProvider,
                              QSystemTrayIcon, QMenu, QMessageBox, QComboBox, QApplication, QSizePolicy)
 from PySide6.QtCore import Qt, Signal, QTimer, QByteArray, QFileInfo, QVariantAnimation, QEasingCurve, QEvent, QSize, QPoint
 from PySide6.QtGui import QFont, QCursor, QIcon, QAction
@@ -30,6 +30,7 @@ from keyboard_view import VirtualKeyboardPanel, combo_label
 from widgets import StatusIndicator
 from macro_editor import MacroEditorPanel, load_macro, plural_steps, action_count
 from action_executor import ActionExecutor
+from history import History, ASSIGNMENT_KEYS
 from board_sync import (BOARD_MAX_PROFILES, TEMP_PROFILE, build_board_image, board_image_commands,
                         profile_enc_modes, profile_to_board_hex)
 import icons
@@ -98,6 +99,35 @@ def profile_actions(prof):
             yield v
     for modes in (prof.get("enc_modes") or {}).values():
         yield from modes
+
+
+def fix_profile_refs(profiles, removed_idx):
+    """Профіль removed_idx видалено: у діях «Перейти / Тимчасовий профіль N» зсуває номери,
+    а дії, що вели на нього, прибирає."""
+    def fix(val):
+        for prefix in ("SYS:PROFILE_GOTO:", "SYS:PROFILE_HOLD:"):
+            if isinstance(val, str) and val.startswith(prefix):
+                try:
+                    target = int(val.split(":")[-1])
+                except ValueError:
+                    return val
+                if target == removed_idx:
+                    return "NONE"
+                return f"{prefix}{target - 1}" if target > removed_idx else val
+        return val
+
+    for prof in profiles:
+        actions = prof.get("actions", {})
+        for k, v in list(actions.items()):
+            if isinstance(v, dict):
+                for slot in ("tap", "dtap", "hold"):
+                    v[slot] = fix(v.get(slot, "NONE"))
+                if all(sv == "NONE" for sv in v.values()):
+                    del actions[k]
+            else:
+                actions[k] = fix(v)
+                if actions[k] == "NONE":
+                    del actions[k]
 
 
 def migrate_mode_toggle(prof):
@@ -180,9 +210,23 @@ class MacroPadPro(QMainWindow):
         self.scrolls = []
         self.icon_provider = QFileIconProvider()
 
+        self.history = History()      # Ctrl+Z / Ctrl+Y для призначень
         self.executor = ActionExecutor(self)
         self.active_vkb_keys = []
         self._vkb_progress = 0.0      # 0 — клавіатуру сховано, 1 — показано повністю
+
+        # Список профілів: 0 — лише номери, 1 — з назвами (постійно / поки на ньому курсор)
+        self._names_pinned = None
+        self._names_pin = self._names_hover = 0.0
+        self._profiles_open_w = self._profiles_need_w = ProfileWidget.MIN_W
+        self.names_pin_anim, self.names_hover_anim = QVariantAnimation(self), QVariantAnimation(self)
+        for anim, step in ((self.names_pin_anim, self._set_names_pin), (self.names_hover_anim, self._set_names_hover)):
+            anim.setDuration(180)
+            anim.setEasingCurve(QEasingCurve.Type.OutCubic)
+            anim.valueChanged.connect(step)
+        self.names_close_timer = QTimer(self)
+        self.names_close_timer.setInterval(180)
+        self.names_close_timer.timeout.connect(self._close_names_drawer)
 
         # Усі підказки — одна бульбашка зі стрілкою (hints.py); стандартні setToolTip теж
         self.tooltip = HintBubble()
@@ -979,10 +1023,13 @@ class MacroPadPro(QMainWindow):
         for anim in (self.vkb_anim,):
             anim.stop()
             anim.deleteLater()
+        self.names_hover_anim.stop()
+        self.names_close_timer.stop()
+        self._names_hover = 0.0
         # Методи, що перевіряють hasattr(self, ...), під час побудови не мають бачити старих віджетів
         for name in ("vkb_panel", "vkb_anim", "pad_frame", "multi_editor", "macro_editor", "btn_update",
                      "lbl_assign_info", "btn_assign", "profiles_scroll", "drag_overlay", "macros_layout",
-                     "texts_layout", "lbl_macros_note", "trigger_area", "right_panel"):
+                     "texts_layout", "lbl_macros_note", "trigger_area", "right_panel", "btn_add_profile", "toast"):
             self.__dict__.pop(name, None)
         self.ui_pad_btns = {}
         self.all_action_btns = []
@@ -1123,18 +1170,20 @@ class MacroPadPro(QMainWindow):
                                 tr("Режими крутилки {n} перемикаються утриманням її натискання, а на утриманні зараз "
                                 "«{action}».\n\nЗамінити його перемиканням режимів?", n=n, action=self.get_fname(hold))):
                 return
-        if "enc_modes" not in prof:
-            prof["enc_modes"] = {}
-        modes = list(self.get_enc_modes(base_enc))
-        if act_val not in modes:
-            modes.append(act_val)
-        prof["enc_modes"][base_enc] = modes
-        if self.get_action(base_enc) == "NONE":
-            prof.setdefault("actions", {})[base_enc] = modes[0]
-        if self.get_action(sw, "tap") == "ENC:MODE_TOGGLE":
-            self.set_action(sw, "NONE", "tap", commit=False)      # старий варіант — перемикач на натисканні
-        if len(modes) >= 2:
-            self.set_action(sw, "ENC:MODE_TOGGLE", "hold", commit=False)
+        with self.history.change(prof, lambda: tr("{part}: режим «{action}»", part=self.part_title(base_enc),
+                                                  action=self.get_fname(act_val)), base_enc):
+            if "enc_modes" not in prof:
+                prof["enc_modes"] = {}
+            modes = list(self.get_enc_modes(base_enc))
+            if act_val not in modes:
+                modes.append(act_val)
+            prof["enc_modes"][base_enc] = modes
+            if self.get_action(base_enc) == "NONE":
+                prof.setdefault("actions", {})[base_enc] = modes[0]
+            if self.get_action(sw, "tap") == "ENC:MODE_TOGGLE":
+                self.set_action(sw, "NONE", "tap", commit=False)      # старий варіант — перемикач на натисканні
+            if len(modes) >= 2:
+                self.set_action(sw, "ENC:MODE_TOGGLE", "hold", commit=False)
         self.save_config()
         self.sync_hardware_bindings(save_eeprom=True)
         self.refresh_pad_dots()
@@ -1155,10 +1204,13 @@ class MacroPadPro(QMainWindow):
         if not profiles or self.active_profile_idx >= len(profiles):
             return
         prof = profiles[self.active_profile_idx]
-        if "enc_modes" in prof and base_enc in prof["enc_modes"]:
-            del prof["enc_modes"][base_enc]
-        self.enc_mode_indices[base_enc] = 0
-        self._drop_mode_toggle(base_enc)
+        with self.history.change(prof, lambda: tr("{part}: залишено один режим", part=self.part_title(base_enc)),
+                                 base_enc) as change:
+            if "enc_modes" in prof and base_enc in prof["enc_modes"]:
+                del prof["enc_modes"][base_enc]
+            self.enc_mode_indices[base_enc] = 0
+            self._drop_mode_toggle(base_enc)
+        self._announce(change)
         self.save_config()
         # Активна дія центру могла змінитись — плата має про це дізнатись
         self.sync_hardware_bindings(save_eeprom=True)
@@ -1257,7 +1309,7 @@ class MacroPadPro(QMainWindow):
         elif self.get_action(bid) != "NONE" or self.get_enc_modes(bid):
             used = ["tap"]
         a = menu.addAction(icons.icon("trash", ICON_DANGER),
-                           tr("Прибрати всі призначення") if len(used) > 1 else tr("Видалити призначення"))
+                           (tr("Прибрати всі призначення") if len(used) > 1 else tr("Видалити призначення")) + "\tDel")
         a.setObjectName("danger")
         a.setEnabled(bool(used))
         acts[a] = "all"
@@ -1277,8 +1329,119 @@ class MacroPadPro(QMainWindow):
         self.select_pad(bid)
         if not self._may_replace_mode_toggle(bid, self.current_trigger_type):
             return False
-        self.set_action(bid, val)
+        self._assign(bid, val)
         return True
+
+    # ------------------------------------------------------------------ зміни призначень зі скасуванням
+    def active_profile(self):
+        profiles = self.config.get("PROFILES", [])
+        return profiles[self.active_profile_idx] if self.active_profile_idx < len(profiles) else None
+
+    def _slot_title(self, bid, slot=None):
+        """«Кнопка 2 · утримання»; для поворотів і обертання — без виду натискання."""
+        presses = bid.startswith("BTN_") or bid.endswith("_SW")
+        return self.part_title(bid) + (f" · {tr(self.SLOT_NAMES[slot])}" if presses and slot else "")
+
+    def _assign(self, bid, val):
+        """Призначення, зроблене людиною (кнопкою «Призначити» чи перетягуванням)."""
+        prof, slot = self.active_profile(), self.current_trigger_type
+        if prof is None:
+            return
+        with self.history.change(prof, lambda: f"{self._slot_title(bid, slot)} → {self.get_fname(val)}", bid):
+            self.set_action(bid, val)
+        self.toast.dismiss()
+
+    def clear_slot(self, bid, slot):
+        """Прибирає одне натискання (клік, подвійний клік або утримання) і лишає решту."""
+        prof = self.active_profile()
+        if prof is None:
+            return
+        with self.history.change(prof, lambda: tr("{part}: призначення прибрано", part=self._slot_title(bid, slot)),
+                                 bid) as change:
+            self.set_action(bid, "NONE", slot)
+        self._announce(change)
+
+    def _announce(self, change):
+        """Щойно щось прибрали — кілька секунд пропонуємо повернути."""
+        if change.after != change.before:
+            self.toast.show_message(change.label(), tr("undo::Скасувати"), self.undo_assignment, "eraser")
+
+    def undo_assignment(self):
+        change = self.history.undo(self.config.get("PROFILES", []))
+        if change is None:
+            self.toast.show_message(tr("Немає змін, які можна скасувати"), ms=2000)
+            return
+        self._show_restored(change)
+        self.toast.show_message(tr("Скасовано · {what}", what=change.label()), tr("redo::Повернути"),
+                                self.redo_assignment, "undo")
+
+    def redo_assignment(self):
+        change = self.history.redo(self.config.get("PROFILES", []))
+        if change is None:
+            self.toast.show_message(tr("Немає змін, які можна повернути"), ms=2000)
+            return
+        self._show_restored(change)
+        self.toast.show_message(tr("Повернуто · {what}", what=change.label()), tr("undo::Скасувати"),
+                                self.undo_assignment, "redo")
+
+    def _show_restored(self, change):
+        """Призначення змінила історія: записуємо їх у макропад і показуємо, де саме сталася зміна."""
+        idx = next(i for i, p in enumerate(self.config["PROFILES"]) if p is change.prof)
+        self._enc_mode_by_prof.pop(id(change.prof), None)
+        self.save_config()
+        if "name" in change.keys:
+            self.refresh_profiles_ui()
+        if idx != self.active_profile_idx:
+            self.switch_profile(idx)
+        self.sync_hardware_bindings(save_eeprom=True)
+        for btn in self.ui_pad_btns.values():
+            btn.update()
+        self.update_assign_ui()
+        if change.bid:
+            btn = self.ui_pad_btns.get("_".join(change.bid.split("_")[:2]))
+            if isinstance(btn, EncoderCompoundWidget):
+                btn.trigger_pulse({"outer" if change.bid.count("_") > 1 else "center": ACCENT})
+            elif btn is not None:
+                btn.trigger_pulse(ACCENT)
+
+    # ------------------------------------------------------------------ клавіші вікна
+    KEY_GUARD_MS = 90
+    _VK_Z, _VK_Y, _VK_DELETE = 0x5A, 0x59, 0x2E
+
+    def _edit_command(self, event):
+        """Ctrl+Z / Ctrl+Y / Ctrl+Shift+Z / Del -> дія. Літери впізнаємо й за кодом клавіші Windows:
+        з українською розкладкою Qt замість Z повідомляє «Я»."""
+        mods = event.modifiers() & ~Qt.KeyboardModifier.KeypadModifier
+        ctrl, shift = Qt.KeyboardModifier.ControlModifier, Qt.KeyboardModifier.ShiftModifier
+        key, vk = event.key(), event.nativeVirtualKey()
+        is_z = key == Qt.Key.Key_Z or vk == self._VK_Z
+        is_y = key == Qt.Key.Key_Y or vk == self._VK_Y
+        if mods == ctrl and is_z:
+            return self.undo_assignment
+        if (mods == ctrl and is_y) or (mods == (ctrl | shift) and is_z):
+            return self.redo_assignment
+        if key == Qt.Key.Key_Delete and mods == Qt.KeyboardModifier.NoModifier and not event.isAutoRepeat() \
+                and self.selected_btn:
+            bid = self.selected_btn
+            return lambda: self.clear_btn_assignment(bid)
+        return None
+
+    def keyPressEvent(self, event):
+        # Поля вводу й редактор макросу обробляють ці клавіші самі — сюди вони тоді не доходять
+        command = self._edit_command(event)
+        if command is None:
+            super().keyPressEvent(event)
+            return
+        event.accept()
+        # Кнопка макропада з дією «Скасувати» надсилає той самий Ctrl+Z: перевіряючи її при відкритому
+        # вікні, можна було б скасувати її ж призначення. Чекаємо мить, чи не повідомить плата про натискання.
+        QTimer.singleShot(self.KEY_GUARD_MS, lambda: self._run_edit_command(command))
+
+    def _run_edit_command(self, command):
+        if self.executor.macropad_active() or self.tour is not None or self.macro_editor.isVisible() \
+                or self.vkb_panel.catcher.active or QApplication.activeModalWidget() is not None:
+            return
+        command()
 
     def bind_profile(self, idx, exe):
         """Прив'язка профілю до програми. Одна програма — один профіль: інакше спрацьовував би лише перший."""
@@ -1297,6 +1460,7 @@ class MacroPadPro(QMainWindow):
         profiles[idx]["app_bind"] = exe
         if idx < len(self.ui_profiles):
             self.ui_profiles[idx].refresh_hint()
+        self._measure_profiles()
         self.save_config()
         return True
 
@@ -1312,32 +1476,131 @@ class MacroPadPro(QMainWindow):
         while self.profiles_layout.count():
             item = self.profiles_layout.takeAt(0)
             if item.widget():
+                item.widget().hide()          # видалення відкладене — старий рядок не має просвічувати
                 item.widget().deleteLater()
 
         self.ui_profiles = []
         profiles = self.config.get("PROFILES", [])
 
         for i, prof in enumerate(profiles):
-            from widgets import ProfileWidget
             w = ProfileWidget(i, prof["name"], self, self.profiles_container)
             w.clicked.connect(self.switch_profile)
             w.refresh_hint()
-            self.profiles_layout.addWidget(w, alignment=Qt.AlignmentFlag.AlignRight)
+            self.profiles_layout.addWidget(w, alignment=Qt.AlignmentFlag.AlignLeft)
             self.ui_profiles.append(w)
             if i == self.active_profile_idx:
                 w.set_active(True)
 
-        self.btn_add_profile = QPushButton("+")
-        self.btn_add_profile.setObjectName("addProfileBtn")
-        self.btn_add_profile.setFixedSize(40, 40)
-        self.btn_add_profile.setCursor(QCursor(Qt.CursorShape.PointingHandCursor))
+        self.btn_add_profile = AddProfileButton(self.profiles_container)
         self.btn_add_profile.setToolTip(tr("Новий профіль або імпорт з файлу"))
         self.btn_add_profile.clicked.connect(self.show_add_profile_menu)
-        self.profiles_layout.addWidget(self.btn_add_profile, alignment=Qt.AlignmentFlag.AlignRight)
+        self.profiles_layout.addWidget(self.btn_add_profile, alignment=Qt.AlignmentFlag.AlignLeft)
 
         self.profiles_layout.addStretch()
         self._apply_link_state()          # у підказці — скільки профілів у пам'яті макропада
+        self._measure_profiles()
+
+    # ------------------------------------------------------------------ список профілів: назви чи лише номери
+    PAD_VISIBLE_W = 420        # видима ширина макета (рамка ширша на порожнє поле праворуч)
+    PROFILES_MARGIN = 16       # відступ списку від краю вікна
+    NAMES_GAP = 30             # найменший вільний простір обабіч макета, коли назви видно завжди
+
+    def _measure_profiles(self):
+        """Ширина відкритого списку — за найдовшою назвою; викликати, коли змінились назви чи прив'язки."""
+        need = max((p.natural_width() for p in self.ui_profiles), default=0)
+        self._profiles_need_w = max(ProfileWidget.MIN_W, min(ProfileWidget.MAX_W, need))
+        self._profiles_open_w = 0          # підписи оновляться, навіть якщо ширина та сама
         self.update_dynamic_layout()
+
+    def _show_active_profile(self):
+        """Довгий список прокручується до ввімкненого профілю."""
+        if self.active_profile_idx < len(self.ui_profiles):
+            # щойно доданий рядок ще не розставлено — без цього прокручувати було б нікуди
+            QApplication.sendPostedEvents(None, QEvent.Type.LayoutRequest.value)
+            self.profiles_scroll.ensureWidgetVisible(self.ui_profiles[self.active_profile_idx], 0, 10)
+
+    def _choose_profiles_width(self, room):
+        """room — скільки місця є для списку поруч із макетом. Повертає, чи показувати назви постійно."""
+        need = self._profiles_need_w
+        pinned = room >= min(need, ProfileWidget.READABLE_W)
+        width = min(need, room) if pinned else need
+        if width != self._profiles_open_w:
+            self._profiles_open_w = width
+            for p in self.ui_profiles:
+                p.set_open_width(width)
+        return pinned
+
+    def _pin_profile_names(self, pinned):
+        """Назви видно постійно (місця досить) чи лише при наведенні."""
+        if pinned == self._names_pinned:
+            return
+        self._names_pinned = pinned
+        self.names_pin_anim.stop()
+        if not self.isVisible():
+            self._names_pin = float(pinned)
+            return
+        self.names_pin_anim.setStartValue(self._names_pin)
+        self.names_pin_anim.setEndValue(float(pinned))
+        self.names_pin_anim.start()
+
+    def _set_names_pin(self, value):
+        self._names_pin = float(value)
+        self.update_dynamic_layout()
+
+    def _set_names_hover(self, value):
+        self._names_hover = float(value)
+        self.update_dynamic_layout()
+
+    def _on_profiles_hover(self, inside):
+        if inside:
+            self.names_close_timer.stop()
+            if not self._names_pinned:
+                self._animate_names_hover(1.0)
+        elif self._names_hover > 0 or self.names_hover_anim.state() == QVariantAnimation.State.Running:
+            self.names_close_timer.start()
+
+    def _close_names_drawer(self):
+        """Список згортається, коли курсор пішов; поки відкрито меню профілю — чекає."""
+        inside = self.profiles_scroll.rect().contains(self.profiles_scroll.mapFromGlobal(QCursor.pos()))
+        if QApplication.activePopupWidget() is not None or (inside and self.isActiveWindow()):
+            return
+        self.names_close_timer.stop()
+        self._animate_names_hover(0.0)
+
+    def _animate_names_hover(self, target):
+        self.names_hover_anim.stop()
+        self.names_hover_anim.setStartValue(self._names_hover)
+        self.names_hover_anim.setEndValue(target)
+        self.names_hover_anim.start()
+
+    def _layout_profiles(self, w, h, top, Y_pad, bottom):
+        """Розставляє список профілів і повертає його поточну ширину."""
+        size = ProfileWidget.SIZE
+        opened = max(self._names_pin, self._names_hover)
+        col_w = round(size + (self._profiles_open_w - size) * opened)
+        rows = self.ui_profiles + [self.btn_add_profile]
+        for row in rows:
+            if row.width() != col_w:
+                row.set_row_width(col_w)
+
+        # Список — на рівні першого ряду кнопок. Якщо не вміщається — по центру макета, на всю
+        # доступну висоту, і лише тоді з прокруткою.
+        content = len(rows) * (size + 5) - 5
+        pad_h = self.pad_frame.height() - 2 * self.PAD_BLANK
+        y = Y_pad + self.PAD_BLANK if content <= pad_h else Y_pad + self.PAD_BLANK + (pad_h - content) // 2
+        y = max(top + 8, min(y, bottom - content))
+        height = max(size, min(content, bottom - y))
+        x = w - self.PROFILES_MARGIN - col_w
+        self.profiles_scroll.setGeometry(x, y, col_w + 12, height)
+
+        # У вузькому вікні відкритий список лежить поверх макета — під ним темна картка
+        floating = self._names_hover > 0 and self._names_pin < 1
+        self.profiles_drawer.setVisible(floating)
+        if floating:
+            self.profiles_drawer.setGeometry(x - 10, y - 10, col_w + 20, height + 20)
+            self.profiles_drawer.raise_()
+        self.profiles_scroll.raise_()
+        return col_w
 
     def show_add_profile_menu(self):
         menu = QMenu(self)
@@ -1368,6 +1631,7 @@ class MacroPadPro(QMainWindow):
         self._enc_mode_by_prof.clear()
         self.active_profile_idx = 0
         self.is_in_auto_profile = False
+        self.history.clear()
         self.save_config()
         self.refresh_profiles_ui()
         self.switch_profile(0)
@@ -1490,6 +1754,7 @@ class MacroPadPro(QMainWindow):
     def rename_profile(self, idx, new_name):
         self.config["PROFILES"][idx]["name"] = new_name
         self.save_config()
+        self._measure_profiles()
         for btn in self.ui_pad_btns.values():       # «Перейти на профіль» показує назву на кнопці
             btn.update()
 
@@ -1510,8 +1775,11 @@ class MacroPadPro(QMainWindow):
                 if any(x != "NONE" for x in kept.values()):
                     new_actions[k] = kept
 
-        profiles[idx]["actions"] = new_actions
-        profiles[idx].pop("enc_modes", None)
+        prof, name = profiles[idx], profiles[idx].get("name", "")
+        with self.history.change(prof, lambda: tr("Профіль «{name}» очищено", name=name)) as change:
+            prof["actions"] = new_actions
+            prof.pop("enc_modes", None)
+        self._announce(change)
         self.save_config()
         self.sync_hardware_bindings(save_eeprom=True)
 
@@ -1524,37 +1792,7 @@ class MacroPadPro(QMainWindow):
         if len(profiles) <= 1 or not (0 <= idx < len(profiles)):
             return
         profiles.pop(idx)
-
-        # Коригуємо індекси в SYS:PROFILE_GOTO:X та SYS:PROFILE_HOLD:X у всіх профілях
-        def fix_prof_ref(val_str):
-            if not isinstance(val_str, str):
-                return val_str
-            for prefix in ("SYS:PROFILE_GOTO:", "SYS:PROFILE_HOLD:"):
-                if val_str.startswith(prefix):
-                    try:
-                        t_idx = int(val_str.split(":")[-1])
-                        if t_idx == idx:
-                            return "NONE"
-                        elif t_idx > idx:
-                            return f"{prefix}{t_idx - 1}"
-                    except ValueError:
-                        pass
-            return val_str
-
-        for prof in profiles:
-            actions = prof.get("actions", {})
-            for k, v in list(actions.items()):
-                if isinstance(v, dict):
-                    for slot in ("tap", "dtap", "hold"):
-                        v[slot] = fix_prof_ref(v.get(slot, "NONE"))
-                    if all(sv == "NONE" for sv in v.values()):
-                        del actions[k]
-                else:
-                    new_v = fix_prof_ref(v)
-                    if new_v == "NONE":
-                        del actions[k]
-                    else:
-                        actions[k] = new_v
+        fix_profile_refs(profiles + self.history.snapshots(), idx)
 
         self.config["PROFILES"] = profiles
         if self.active_profile_idx > idx:
@@ -1591,7 +1829,14 @@ class MacroPadPro(QMainWindow):
             if old_name and not i18n.is_default_profile_name(old_name):
                 new["name"] = old_name
             new["app_bind"] = old.get("app_bind", "")
-            profiles[idx] = new
+            name = new["name"]
+            with self.history.change(old, lambda: tr("Профіль «{name}»: набір «{preset}»", name=name,
+                                                     preset=tr(preset_name)),
+                                     keys=ASSIGNMENT_KEYS + ("name",)) as change:
+                old.clear()
+                old.update(new)
+            self._enc_mode_by_prof.pop(id(old), None)
+            self._announce(change)
             self.save_config()
             self.refresh_profiles_ui()
             self.switch_profile(idx)
@@ -1607,6 +1852,7 @@ class MacroPadPro(QMainWindow):
             self.save_config()
         for i, w in enumerate(self.ui_profiles):
             w.set_active(i == idx)
+        QTimer.singleShot(0, self._show_active_profile)
         self.refresh_pad_dots()
         # Перемикання профілю — без затримки, щоб вікно розсинхрону з платою було мінімальним
         self.sync_hardware_bindings(save_eeprom=False, immediate=True)
@@ -1841,22 +2087,20 @@ class MacroPadPro(QMainWindow):
         pad_x = (30 + M_W) + (available_w_for_center - self.pad_frame.width()) // 2 + 12
         if pad_x < (30 + M_W):
             pad_x = 30 + M_W if M_W else 10
-        # Макет ніколи не заходить під колонку профілів (у згорнутому стані вона 40 px + відступ).
-        # На мінімальній ширині вікна центроване положення перекривало профілі.
-        profiles_left = w - 40 - 22
-        pad_x = max(10, min(pad_x, profiles_left - 10 - self.pad_frame.width()))
+        # Макет ніколи не заходить під список профілів. На мінімальній ширині вікна видно лише
+        # номери (40 px), і центроване положення макета перекривало їх.
+        profiles_left = w - ProfileWidget.SIZE - self.PROFILES_MARGIN
+        pad_x = max(10, min(pad_x, profiles_left - 16 - self.pad_frame.width()))
 
-        current_container_width = 40
-        if hasattr(self, 'ui_profiles'):
-            for prof in self.ui_profiles:
-                if prof.width() > current_container_width:
-                    current_container_width = prof.width()
-
-        if hasattr(self, 'profiles_scroll'):
-            py = max(top + 8, Y_pad)
-            ph = (Y_vkb - 6 if p > 0 else min(h - 8, Y_pad + H_pad)) - py
-            self.profiles_scroll.setGeometry(w - current_container_width - 22, py, current_container_width + 12, max(40, ph))
-            self.profiles_scroll.raise_()
+        # Коли вистачає місця, назви профілів видно завжди, а макет стоїть посередині між лівим
+        # краєм і списком. Інакше список відкривається при наведенні — поверх макета, не зсуваючи його.
+        left = 30 + M_W if M_W else 0
+        free = w - self.PROFILES_MARGIN - left - self.PAD_VISIBLE_W
+        self._pin_profile_names(self._choose_profiles_width(free - 2 * self.NAMES_GAP))
+        free -= self._profiles_open_w
+        pad_x = round(pad_x + (left + free / 2 - pad_x) * self._names_pin)
+        if hasattr(self, 'btn_add_profile'):
+            self._layout_profiles(w, h, top, Y_pad, Y_vkb - 6 if p > 0 else h - 8)
 
         if hasattr(self, 'multi_editor'):
             self.multi_editor.setGeometry(30, 30, editor_w, h - 60)
@@ -1865,6 +2109,7 @@ class MacroPadPro(QMainWindow):
         self.pad_frame.setGeometry(pad_x, Y_pad, self.pad_frame.width(), H_pad)
         self.vkb_panel.setGeometry(kb_x, Y_vkb, kb_w, max(1, H_vkb))
         self.vkb_panel.setVisible(H_vkb > 8)
+        self.toast.place(H_vkb > 8, pad_x + self.PAD_VISIBLE_W // 2)
 
         if hasattr(self, 'btn_update'):
             bw = min(max(200, self.btn_update.sizeHint().width() + 20), max(200, w - 60))
@@ -2003,6 +2248,7 @@ class MacroPadPro(QMainWindow):
 
         self.pad_frame = QFrame(self.right_panel)
         self.pad_frame.setFixedSize(450, 390)
+        self.toast = Toast(self.right_panel)
 
         for r in range(3):
             for c in range(3):
@@ -2028,15 +2274,23 @@ class MacroPadPro(QMainWindow):
             enc_widget.rightClicked.connect(self.clear_btn_assignment)
             self.ui_pad_btns[eid] = enc_widget
 
-        self.profiles_scroll = QScrollArea(self.right_panel)
+        self.profiles_drawer = QFrame(self.right_panel)
+        self.profiles_drawer.setObjectName("profilesDrawer")
+        self.profiles_drawer.setStyleSheet(OVERLAY_STYLE)
+        self.profiles_drawer.setAttribute(Qt.WidgetAttribute.WA_TransparentForMouseEvents)
+        self.profiles_drawer.hide()
+        self.profiles_scroll = ProfilesScroll(self.right_panel)
+        self.profiles_scroll.hovered.connect(self._on_profiles_hover)
         self.profiles_scroll.setWidgetResizable(True)
         self.profiles_scroll.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
         self.profiles_scroll.setVerticalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAsNeeded)
         self.profiles_scroll.setStyleSheet("QScrollArea { border: none; background: transparent; }")
 
         self.profiles_container = QFrame()
+        self.profiles_container.setObjectName("profilesList")
+        self.profiles_container.setStyleSheet("QFrame#profilesList { background: transparent; }" + OVERLAY_STYLE)
         self.profiles_layout = QVBoxLayout(self.profiles_container)
-        self.profiles_layout.setAlignment(Qt.AlignmentFlag.AlignTop | Qt.AlignmentFlag.AlignRight)
+        self.profiles_layout.setAlignment(Qt.AlignmentFlag.AlignTop | Qt.AlignmentFlag.AlignLeft)
         self.profiles_layout.setContentsMargins(0, 0, 0, 0)
         self.profiles_layout.setSpacing(5)
         self.profiles_scroll.setWidget(self.profiles_container)
@@ -2066,6 +2320,7 @@ class MacroPadPro(QMainWindow):
         if hasattr(self, 'multi_editor'): self.multi_editor.raise_()
         if hasattr(self, 'vkb_panel'): self.vkb_panel.raise_()
         if hasattr(self, 'profiles_scroll'): self.profiles_scroll.raise_()
+        self.toast.raise_()
 
         self.btn_update = QPushButton(tr("Оновити програму"), self.right_panel)
         self.btn_update.setIcon(icons.icon("refresh", ICON_MUTED))
@@ -2671,7 +2926,7 @@ class MacroPadPro(QMainWindow):
 
     def clean_dead_links(self, deleted_val):
         changed = False
-        for prof in self.config.get("PROFILES", []):
+        for prof in self.config.get("PROFILES", []) + self.history.snapshots():
             actions = prof.get("actions", {})
             for k, v in list(actions.items()):
                 if isinstance(v, dict):
@@ -2933,7 +3188,9 @@ class MacroPadPro(QMainWindow):
         return True, ""
 
     def replace_action_refs(self, old_val, new_val, profiles=None):
-        for prof in self.config.get("PROFILES", []) if profiles is None else profiles:
+        if profiles is None:
+            profiles = self.config.get("PROFILES", []) + self.history.snapshots()
+        for prof in profiles:
             actions = prof.get("actions", {})
             for k, v in list(actions.items()):
                 if isinstance(v, dict):
@@ -3014,6 +3271,10 @@ class MacroPadPro(QMainWindow):
                 self.set_trigger_mode("tap")
             self._trigger_pending = False
         self.selected_btn = bid
+        # Крутилка сама фокуса не бере: інакше Del після кліку по ній правив би текст у полі
+        field = self.focusWidget()
+        if isinstance(field, (QLineEdit, QPlainTextEdit)):
+            field.clearFocus()
         self.update_trigger_area()
         for id_key, btn in self.ui_pad_btns.items():
             if isinstance(btn, EncoderCompoundWidget):
@@ -3044,15 +3305,21 @@ class MacroPadPro(QMainWindow):
         self.update_assign_ui()
 
     def clear_btn_assignment(self, bid):
-        if bid.startswith("BTN_") or bid.endswith("_SW"):
-            keep = self._keeps_mode_toggle(bid)
-            for slot in ("tap", "dtap", "hold"):
-                if not (keep and self.get_action(bid, slot) == "ENC:MODE_TOGGLE"):    # інакше режими не перемкнути
-                    self.set_action(bid, "NONE", trigger=slot, commit=False)
-            self.save_config()
-            self.sync_hardware_bindings(save_eeprom=True)
-        else:
-            self.set_action(bid, "NONE")
+        prof = self.active_profile()
+        if prof is None:
+            return
+        with self.history.change(prof, lambda: tr("{part}: призначення прибрано", part=self.part_title(bid)),
+                                 bid) as change:
+            if bid.startswith("BTN_") or bid.endswith("_SW"):
+                keep = self._keeps_mode_toggle(bid)
+                for slot in ("tap", "dtap", "hold"):
+                    if not (keep and self.get_action(bid, slot) == "ENC:MODE_TOGGLE"):    # інакше режими не перемкнути
+                        self.set_action(bid, "NONE", trigger=slot, commit=False)
+                self.save_config()
+                self.sync_hardware_bindings(save_eeprom=True)
+            else:
+                self.set_action(bid, "NONE")
+        self._announce(change)
         self.refresh_pad_dots()
         if self.selected_btn == bid:
             self.update_assign_ui()
@@ -3134,7 +3401,7 @@ class MacroPadPro(QMainWindow):
             return
         if not self._may_replace_mode_toggle(self.selected_btn, self.current_trigger_type):
             return
-        self.set_action(self.selected_btn, self.staged_val)
+        self._assign(self.selected_btn, self.staged_val)
         self.update_assign_ui()
         # Раніше update_assign_ui() викликався ПІСЛЯ і одразу перезаписував "ЗБЕРЕЖЕНО"
         self.btn_assign.setText(tr("ЗБЕРЕЖЕНО"))

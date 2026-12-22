@@ -13,7 +13,7 @@ from PySide6.QtGui import (QPainter, QPainterPath, QPolygonF, QColor, QPen,
 
 from PySide6.QtGui import QPainter, QColor, QPen, QFont, QRadialGradient, QLinearGradient, QCursor, QMouseEvent
 
-from config import ACCENT, TEXT_MAIN, TEXT_SUB, BTN_DANGER, BG_HOVER, BG_MAIN
+from config import OVERLAY_STYLE, ACCENT, TEXT_MAIN, TEXT_SUB, BTN_DANGER, BG_HOVER, BG_MAIN
 import hints
 import icons
 from i18n import tr, is_default_profile_name, LANGUAGES, language
@@ -23,63 +23,81 @@ ASSETS_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "assets")
 CHECKMARK_URL = os.path.join(ASSETS_DIR, "checkmark.svg").replace("\\", "/")
 
 class ProfileWidget(QFrame):
+    """Рядок списку профілів: номер і назва. Коли місця мало, видно лише номер, а назва
+    відкривається разом з усім списком (ширину задає MacroPadPro.update_dynamic_layout)."""
     clicked = Signal(int)
+    SIZE = 40              # висота рядка і його ширина, коли видно лише номер
+    MIN_W, MAX_W = 118, 260
+    READABLE_W = 190       # стільки назвам досить, щоб показувати їх постійно
 
     def __init__(self, index, name, main_app, parent=None):
         super().__init__(parent)
         self.index = index
         self.name = name
         self.main_app = main_app
-        self.is_active = False
+        self.is_active = None
 
         self.setObjectName("profileFrame")
         self.setCursor(QCursor(Qt.CursorShape.PointingHandCursor))
 
-        self.lbl_name = QLabel("", self)
-        self.lbl_name.setObjectName("profileName")
-        self.lbl_name.setAlignment(Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter)
-        self.lbl_name.setAttribute(Qt.WidgetAttribute.WA_TransparentForMouseEvents)
-
         self.lbl_num = QLabel(str(self.index + 1), self)
         self.lbl_num.setObjectName("profileNum")
         self.lbl_num.setAlignment(Qt.AlignmentFlag.AlignCenter)
-        self.lbl_num.setAttribute(Qt.WidgetAttribute.WA_TransparentForMouseEvents)
+        self.lbl_num.setGeometry(0, 0, self.SIZE, self.SIZE)
 
-        self.anim = QVariantAnimation(self)
-        self.anim.setDuration(200)
-        self.anim.setEasingCurve(QEasingCurve.Type.OutCubic)
-        self.anim.valueChanged.connect(self.update_width_and_layout)
+        self.lbl_name = QLabel("", self)
+        self.lbl_name.setObjectName("profileName")
+        self.lbl_name.setAlignment(Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter)
 
-        self.setFixedHeight(40)
-        self.setFixedWidth(40)
+        self.lbl_link = QLabel(self)            # профіль вмикається сам разом з програмою
+        self.lbl_link.setStyleSheet("background: transparent; border: none;")
+        self.lbl_link.setPixmap(icons.icon("link", ICON_MUTED).pixmap(QSize(14, 14), self.devicePixelRatioF()))
+        self.lbl_link.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        for lbl in (self.lbl_num, self.lbl_name, self.lbl_link):
+            lbl.setAttribute(Qt.WidgetAttribute.WA_TransparentForMouseEvents)
+        self.lbl_name.hide()
+        self.lbl_link.hide()
 
-    def update_width_and_layout(self, val):
-        self.setFixedWidth(val)
-        if hasattr(self.main_app, 'update_dynamic_layout'):
-            self.main_app.update_dynamic_layout()
+        self.set_active(False)
+        self.setFixedSize(self.SIZE, self.SIZE)
 
-    def resizeEvent(self, event):
-        super().resizeEvent(event)
-        if not hasattr(self, 'lbl_num') or not hasattr(self, 'lbl_name'):
-            return
+    def app_bind(self):
+        profiles = self.main_app.config.get("PROFILES", [])
+        return profiles[self.index].get("app_bind", "") if self.index < len(profiles) else ""
 
-        w = self.width()
-        self.lbl_num.setGeometry(w - 40, 0, 40, 40)
-
+    def display_name(self):
         name = self.name.strip()
-        self.lbl_name.setText(tr("Профіль") if not name or is_default_profile_name(name) else name)
+        # «4  Профіль 4» — номер і так поруч
+        return tr("Профіль") if not name or is_default_profile_name(name) else name
 
-        if w <= 45:
-            self.lbl_name.hide()
-        else:
-            self.lbl_name.show()
-            self.lbl_name.setGeometry(0, 0, w - 25, 40)
+    def natural_width(self):
+        """Скільки треба рядку, щоб назву було видно повністю."""
+        self.lbl_name.ensurePolished()
+        text_w = self.lbl_name.fontMetrics().horizontalAdvance(self.display_name())
+        return self.SIZE + text_w + 14 + (20 if self.app_bind() else 0)
+
+    def set_open_width(self, width):
+        """Ширина відкритого рядка: назва обрізається один раз, а не на кожному кадрі анімації."""
+        link = bool(self.app_bind())
+        room = width - self.SIZE - 12 - (20 if link else 0)
+        self.lbl_name.ensurePolished()
+        self.lbl_name.setText(self.lbl_name.fontMetrics().elidedText(
+            self.display_name(), Qt.TextElideMode.ElideRight, room))
+        self.lbl_name.setGeometry(self.SIZE, 0, room + 2, self.SIZE)
+        self.lbl_link.setGeometry(width - 28, 0, 20, self.SIZE)
+        self._has_link = link
+        self.set_row_width(self.width())
+
+    def set_row_width(self, width):
+        self.setFixedWidth(width)
+        opened = width > self.SIZE + 8
+        self.lbl_name.setVisible(opened)
+        self.lbl_link.setVisible(opened and getattr(self, "_has_link", False))
 
     def refresh_hint(self):
-        """Підказка: повна назва (на вузькій плашці вона обрізається), прив'язка і про меню."""
+        """Підказка: повна назва (у вузькому вікні видно лише номер), прив'язка і про меню."""
         from board_sync import BOARD_MAX_PROFILES
-        profiles = self.main_app.config.get("PROFILES", [])
-        bind = profiles[self.index].get("app_bind", "") if self.index < len(profiles) else ""
+        bind = self.app_bind()
         lines = []
         if bind:
             lines.append(tr("Вмикається сам у програмі <b>{exe}</b>", exe=html.escape(bind)))
@@ -91,6 +109,8 @@ class ProfileWidget(QFrame):
                                         tr("Клік — увімкнути · правий клік — меню")))
 
     def set_active(self, state):
+        if state == self.is_active:
+            return
         self.is_active = state
         self.setProperty("active", str(state).lower())
         self.lbl_num.setProperty("active", str(state).lower())
@@ -101,20 +121,6 @@ class ProfileWidget(QFrame):
         self.lbl_num.style().polish(self.lbl_num)
         self.lbl_name.style().unpolish(self.lbl_name)
         self.lbl_name.style().polish(self.lbl_name)
-
-    def enterEvent(self, e):
-        self.anim.stop()
-        self.anim.setStartValue(self.width())
-        self.anim.setEndValue(110) 
-        self.anim.start()
-        super().enterEvent(e)
-
-    def leaveEvent(self, e):
-        self.anim.stop()
-        self.anim.setStartValue(self.width())
-        self.anim.setEndValue(40) 
-        self.anim.start()
-        super().leaveEvent(e)
 
     def mousePressEvent(self, e):
         if e.button() == Qt.MouseButton.LeftButton:
@@ -200,9 +206,154 @@ class ProfileWidget(QFrame):
         text, ok = QInputDialog.getText(self, tr("Перейменувати"), tr("Нова назва профілю:"), text=self.name)
         if ok and text.strip():
             self.name = text.strip()
-            self.lbl_name.setText(self.name)
-            if hasattr(self.main_app, 'rename_profile'): self.main_app.rename_profile(self.index, self.name)
+            self.main_app.rename_profile(self.index, self.name)
             self.refresh_hint()
+
+
+class AddProfileButton(QPushButton):
+    """«+» під списком профілів; у відкритому списку — ще й слово «Додати»."""
+
+    def __init__(self, parent=None):
+        super().__init__(parent)
+        self.setObjectName("addProfileBtn")
+        self.setCursor(QCursor(Qt.CursorShape.PointingHandCursor))
+        self.setFixedSize(ProfileWidget.SIZE, ProfileWidget.SIZE)
+
+    def set_row_width(self, width):
+        self.setFixedWidth(width)
+
+    def paintEvent(self, event):
+        super().paintEvent(event)
+        p = QPainter(self)
+        p.setRenderHint(QPainter.RenderHint.Antialiasing)
+        color = QColor(ACCENT if self.underMouse() else "#888888")
+        pen = QPen(color, 1.8)
+        pen.setCapStyle(Qt.PenCapStyle.RoundCap)
+        p.setPen(pen)
+        c = ProfileWidget.SIZE / 2
+        p.drawLine(QPointF(c - 6, c), QPointF(c + 6, c))
+        p.drawLine(QPointF(c, c - 6), QPointF(c, c + 6))
+        if self.width() > ProfileWidget.SIZE + 8:
+            p.setPen(color)
+            p.setFont(self.font())
+            p.drawText(QRectF(ProfileWidget.SIZE, 0, self.width() - ProfileWidget.SIZE, self.height()),
+                       Qt.AlignmentFlag.AlignVCenter | Qt.AlignmentFlag.AlignLeft, tr("Додати"))
+
+
+class ProfilesScroll(QScrollArea):
+    """Область списку профілів; повідомляє, коли на неї навели курсор."""
+    hovered = Signal(bool)
+
+    def enterEvent(self, e):
+        super().enterEvent(e)
+        self.hovered.emit(True)
+
+    def leaveEvent(self, e):
+        super().leaveEvent(e)
+        self.hovered.emit(False)
+
+
+class Toast(QFrame):
+    """Коротке повідомлення внизу вікна з однією кнопкою («Скасувати»). Зникає саме; поки на ньому
+    курсор — чекає."""
+    SHOW_MS = 5000
+    H = 42
+
+    def __init__(self, parent):
+        super().__init__(parent)
+        self.setObjectName("toast")
+        self.setStyleSheet(OVERLAY_STYLE)
+        lay = QHBoxLayout(self)
+        lay.setContentsMargins(14, 0, 8, 0)
+        lay.setSpacing(10)
+        self.lbl_icon = QLabel()
+        self.lbl_icon.setFixedSize(18, 18)
+        self.lbl_text = QLabel()
+        self.lbl_text.setObjectName("toastText")
+        self.btn = QPushButton()
+        self.btn.setObjectName("toastBtn")
+        self.btn.setCursor(QCursor(Qt.CursorShape.PointingHandCursor))
+        self.btn.setFocusPolicy(Qt.FocusPolicy.NoFocus)
+        self.btn.clicked.connect(self._on_click)
+        lay.addWidget(self.lbl_icon)
+        lay.addWidget(self.lbl_text, stretch=1)
+        lay.addWidget(self.btn)
+        self._action = None
+        self._text = ""
+        self._at_top, self._center = False, None
+        self._shown = 0.0             # 0 — за краєм вікна, 1 — на місці
+        self.timer = QTimer(self)
+        self.timer.setSingleShot(True)
+        self.timer.timeout.connect(self.dismiss)
+        self.anim = QVariantAnimation(self)
+        self.anim.setDuration(180)
+        self.anim.setEasingCurve(QEasingCurve.Type.OutCubic)
+        self.anim.valueChanged.connect(self._slide)
+        self.anim.finished.connect(lambda: self.hide() if self._shown < 0.01 else None)
+        self.hide()
+
+    def show_message(self, text, button="", action=None, icon_name="", ms=SHOW_MS):
+        self._text, self._action = text, action
+        self.lbl_icon.setVisible(bool(icon_name))
+        if icon_name:
+            self.lbl_icon.setPixmap(icons.icon(icon_name, ICON_MUTED).pixmap(QSize(18, 18), self.devicePixelRatioF()))
+        self.btn.setText(button)
+        self.btn.setVisible(bool(button))
+        self.show()
+        self.raise_()
+        self.place(self._at_top, self._center)
+        self._animate(1.0)
+        self.timer.start(ms)
+
+    def dismiss(self):
+        self.timer.stop()
+        if self.isVisible():
+            self._animate(0.0)
+
+    def place(self, at_top=False, center=None):
+        """Знизу під макетом (center — його середина); коли там відкрито клавіатуру — згори."""
+        self._at_top, self._center = at_top, center
+        if self.isHidden():
+            return
+        self.raise_()
+        area = self.parentWidget()
+        for w in (self.lbl_text, self.btn):
+            w.ensurePolished()
+        fm = self.lbl_text.fontMetrics()
+        extra = 22 + (28 if not self.lbl_icon.isHidden() else 0) + \
+            (self.btn.sizeHint().width() + 10 if not self.btn.isHidden() else 0) + 8
+        text_w = min(fm.horizontalAdvance(self._text) + 4, max(60, area.width() - 40 - extra))
+        self.lbl_text.setText(fm.elidedText(self._text, Qt.TextElideMode.ElideRight, text_w))
+        w = text_w + extra
+        hidden = -self.H if at_top else area.height()
+        rest = 12 if at_top else area.height() - self.H - 14
+        x = (area.width() // 2 if center is None else center) - w // 2
+        self.setGeometry(max(12, min(x, area.width() - w - 12)), round(hidden + (rest - hidden) * self._shown), w, self.H)
+
+    def _slide(self, value):
+        self._shown = float(value)
+        self.place(self._at_top, self._center)
+
+    def _animate(self, target):
+        self.anim.stop()
+        self.anim.setStartValue(self._shown)
+        self.anim.setEndValue(target)
+        self.anim.start()
+
+    def _on_click(self):
+        action = self._action
+        self.dismiss()
+        if action is not None:
+            action()
+
+    def enterEvent(self, e):
+        super().enterEvent(e)
+        self.timer.stop()
+
+    def leaveEvent(self, e):
+        super().leaveEvent(e)
+        if self._shown > 0.5 and not self.timer.isActive():
+            self.timer.start(1500)
 
 class ArrowWidget(QWidget):
     def __init__(self, parent=None):
@@ -705,7 +856,7 @@ class EncoderCompoundWidget(QWidget):
                 elif clear_acts.get(action) == "all":
                     self.rightClicked.emit(bid)
                 elif action in clear_acts:
-                    self.main_app.set_action(bid, "NONE", clear_acts[action])
+                    self.main_app.clear_slot(bid, clear_acts[action])
         super().mousePressEvent(event)
 
     def _draw_curved_arrow(self, painter, is_left, color):
@@ -1422,7 +1573,7 @@ class PadButton(QPushButton):
             if slot == "all":
                 self.rightClicked.emit(self.bid)
             elif slot:
-                self.main_app.set_action(self.bid, "NONE", slot)
+                self.main_app.clear_slot(self.bid, slot)
         super().mousePressEvent(event)
 
     def _paint_label(self, p, triggers, is_muted=False):
