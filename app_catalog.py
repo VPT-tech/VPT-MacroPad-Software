@@ -9,7 +9,7 @@
     у яких немає ярлика-файла. Запускаються через shell:AppsFolder\\<AppID>.
 
 Дії:
-  EXE:<шлях>   — програма, ярлик (.lnk), файл або папка;
+  EXE:<шлях>   — програма, ярлик (.lnk), файл або папка (відкривається у Провіднику);
   APP:<AppID>  — програма з меню «Пуск» без файла (Microsoft Store);
   URL:<адреса> — сайт або посилання протоколу (steam://, spotify:, mailto: …);
   CMD:<команда>— стара дія «Швидкий запуск» (напр. "start spotify:"), лишається сумісною.
@@ -151,6 +151,23 @@ def normalize_url(url):
     if m and not (m.group(2)[:1].isdigit() or "." in m.group(1)):
         return url          # уже має схему (а не «сайт:порт»)
     return "https://" + url
+
+
+_LOCAL_PATH = re.compile(r"^(?:[a-z]:[\\/]|\\\\[^\\/])", re.IGNORECASE)
+
+
+def action_from_text(text):
+    """Введене в поле «Сайт» -> дія. Шлях до папки чи файла (скопійований з Провідника, можна в лапках)
+    відкривається як папка / файл, а не як сайт."""
+    text = (text or "").strip()
+    path = text.strip('"').strip()
+    if _LOCAL_PATH.match(path):
+        return f"EXE:{path}"
+    return f"URL:{text}" if text else ""
+
+
+def is_folder(action):
+    return action.startswith("EXE:") and os.path.isdir(action.split(":", 1)[1])
 
 
 def _com_init():

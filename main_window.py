@@ -10,7 +10,7 @@ import logging
 
 from PySide6.QtWidgets import (QMainWindow, QWidget, QVBoxLayout, QHBoxLayout,
                              QPushButton, QLabel, QStackedWidget, QScrollArea,
-                             QFrame, QLineEdit, QPlainTextEdit, QFileDialog, QFileIconProvider,
+                             QFrame, QLineEdit, QPlainTextEdit, QFileIconProvider,
                              QSystemTrayIcon, QMenu, QMessageBox, QComboBox, QApplication, QSizePolicy)
 from PySide6.QtCore import Qt, Signal, QTimer, QByteArray, QFileInfo, QVariantAnimation, QEasingCurve, QEvent, QSize, QPoint
 from PySide6.QtGui import QFont, QCursor, QIcon, QAction
@@ -38,6 +38,7 @@ from icons import ICON_COLOR, ICON_MUTED, ICON_ACCENT, ICON_DANGER
 import html
 import hints
 import app_catalog
+import file_dialog
 import win_icons
 from hints import HintBubble, TooltipRouter, hint_html, dot
 
@@ -747,8 +748,8 @@ class MacroPadPro(QMainWindow):
             return
         base_dir = os.path.dirname(os.path.abspath(__file__))
         start_dir = os.path.join(base_dir, "firmware", "uf2")
-        path, _ = QFileDialog.getOpenFileName(parent, tr("Файл прошивки"), start_dir if os.path.isdir(start_dir) else "",
-                                              tr("Прошивка UF2 (*.uf2)"))
+        path = file_dialog.open_file(parent, tr("Файл прошивки"), [(tr("Прошивка UF2"), "*.uf2")], "firmware",
+                                     start_dir if os.path.isdir(start_dir) else "")
         if not path:
             return
         ok, info = updater_mod.inspect_uf2(path)
@@ -1663,8 +1664,8 @@ class MacroPadPro(QMainWindow):
             return
         prof = profiles[idx]
         safe_name = "".join(c for c in prof.get("name", "") if c.isalnum() or c in (" ", "_", "-")).strip() or "profile"
-        path, _ = QFileDialog.getSaveFileName(self, tr("Експорт профілю"), f"{safe_name}.json",
-                                              tr("Профіль VPT | Pad") + " (*.json)")
+        path = file_dialog.save_file(self, tr("Експорт профілю"), f"{safe_name}.json",
+                                     [(tr("Профіль VPT | Pad"), "*.json")], "profile")
         if path:
             try:
                 with open(path, "w", encoding="utf-8") as f:
@@ -1723,8 +1724,7 @@ class MacroPadPro(QMainWindow):
                 self.config.setdefault("LABELS", {}).setdefault(act, name)
 
     def import_profile(self):
-        path, _ = QFileDialog.getOpenFileName(self, tr("Імпорт профілю"), "",
-                                              tr("Профіль VPT | Pad") + " (*.json)")
+        path = file_dialog.open_file(self, tr("Імпорт профілю"), [(tr("Профіль VPT | Pad"), "*.json")], "profile")
         if path:
             self.import_profile_file(path)
 
@@ -2662,26 +2662,32 @@ class MacroPadPro(QMainWindow):
 
         # ============================== Запуск
         l = self.create_scroll_tab()
-        g = self.new_group(l, tr("Програми та сайти"))
-        btn_pick = QPushButton(tr("Вибрати програму…"))
-        btn_pick.setIcon(icons.icon("app", ICON_COLOR))
-        btn_pick.setIconSize(QSize(18, 18))
-        btn_pick.setFixedHeight(42)
-        btn_pick.setCursor(QCursor(Qt.CursorShape.PointingHandCursor))
-        btn_pick.setStyleSheet(f"background-color: {BG_HOVER}; border: 1px solid {ACCENT};")
-        btn_pick.setToolTip(tr("Усі програми з меню «Пуск» (зокрема з Microsoft Store) з пошуком. "
-                            "Портативну програму чи ярлик — кнопкою «Інший файл…» у вікні вибору."))
-        btn_pick.clicked.connect(self.pick_programs)
-        self.btn_pick_programs = btn_pick
-        g.addWidget(btn_pick)
+        g = self.new_group(l, tr("Програми, папки та сайти"))
+        self.btn_pick_programs = QPushButton(tr("Вибрати програму…"))
+        self.btn_pick_programs.setToolTip(tr(
+            "Усі програми з меню «Пуск» (зокрема з Microsoft Store) з пошуком. "
+            "Портативну програму чи ярлик — кнопкою «Інший файл…» у вікні вибору."))
+        self.btn_pick_programs.clicked.connect(self.pick_programs)
+        self.btn_pick_folder = QPushButton(tr("Вибрати папку…"))
+        self.btn_pick_folder.setToolTip(tr("Кнопка макропада відкриватиме цю папку у Провіднику"))
+        self.btn_pick_folder.clicked.connect(self.pick_folder)
+        h_pick = QHBoxLayout()
+        for b, icon_name in ((self.btn_pick_programs, "app"), (self.btn_pick_folder, "folder")):
+            b.setIcon(icons.icon(icon_name, ICON_COLOR))
+            b.setIconSize(QSize(18, 18))
+            b.setFixedHeight(42)
+            b.setCursor(QCursor(Qt.CursorShape.PointingHandCursor))
+            b.setStyleSheet(f"background-color: {BG_HOVER}; border: 1px solid {ACCENT}; padding: 5px 6px;")
+            h_pick.addWidget(b, stretch=1)
+        g.addLayout(h_pick)
         h_url = QHBoxLayout()
         self.inp_url = QLineEdit()
         self.inp_url.setPlaceholderText(tr("Сайт: youtube.com або steam://…"))
-        self.inp_url.returnPressed.connect(lambda: self.add_recent("URL", self.inp_url.text()))
+        self.inp_url.returnPressed.connect(self.add_url_from_field)
         h_url.addWidget(self.inp_url)
         btn_url = QPushButton(tr("Додати"))
         btn_url.setCursor(QCursor(Qt.CursorShape.PointingHandCursor))
-        btn_url.clicked.connect(lambda: self.add_recent("URL", self.inp_url.text()))
+        btn_url.clicked.connect(self.add_url_from_field)
         h_url.addWidget(btn_url)
         g.addLayout(h_url)
         self.recents_widget = QWidget()
@@ -2894,9 +2900,9 @@ class MacroPadPro(QMainWindow):
         rec = self.config["RECENTS"]
         programs = [f"EXE:{p}" for p in rec.get("EXE", [])] + [f"APP:{a}" for a in rec.get("APP", [])]
         if programs or rec.get("URL"):
-            self.add_note(self.recents_layout, tr("Збережені програми та сайти:"))
-            # програми — за абеткою (легко знайти), сайти — новіші вгорі
-            for act in sorted(programs, key=lambda a: self.launch_label(a).lower()):
+            self.add_note(self.recents_layout, tr("Збережені програми, папки та сайти:"))
+            # програми, а після них папки — за абеткою (легко знайти), сайти — новіші вгорі
+            for act in sorted(programs, key=lambda a: (app_catalog.is_folder(a), self.launch_label(a).lower())):
                 self.add_saved_row(self.recents_layout, self.launch_label(act), act,
                                    lambda v=act: self.ask_delete_recent(v), icon=self.launch_icon(act))
             for ru in reversed(rec.get("URL", [])):
@@ -2908,9 +2914,11 @@ class MacroPadPro(QMainWindow):
         """Вибір програм зі списку встановлених (меню «Пуск» + Microsoft Store) у збережені."""
         from app_picker import AppPickerDialog
         dlg = AppPickerDialog(self, multi=True, icon_provider=self.icon_provider)
-        if not dlg.exec():
-            return
+        accepted = dlg.exec()
         picked = dlg.selected_entries()
+        dlg.deleteLater()
+        if not accepted:
+            return
         labels = self.config.setdefault("LABELS", {})
         for e in picked:
             labels[e.action] = e.name
@@ -2919,10 +2927,27 @@ class MacroPadPro(QMainWindow):
         self.save_config()
         self.update_recents()
         if len(picked) == 1:     # одну програму одразу вибрано — лишилось клікнути кнопку макета
-            e = picked[0]
-            btn = next((b for b in self.findChildren(QPushButton, "actionBtn")
-                        if getattr(b, "val", None) == e.action), None)
-            self.stage_action(e.name, e.action, btn)
+            self.stage_saved(picked[0].action)
+
+    def pick_folder(self):
+        """Папка, яку кнопка відкриватиме у Провіднику."""
+        path = file_dialog.open_folder(self, tr("Виберіть папку"))
+        if path:
+            self.add_recent("EXE", path)
+            self.stage_saved(f"EXE:{path}")
+
+    def add_url_from_field(self):
+        """Сайт або посилання; шлях, скопійований з Провідника, стає папкою чи файлом."""
+        kind, _, val = app_catalog.action_from_text(self.inp_url.text()).partition(":")
+        if val:
+            self.add_recent(kind, val)
+            self.inp_url.clear()
+
+    def stage_saved(self, action):
+        """Щойно збережене одразу вибрано для призначення."""
+        btn = next((b for b in self.findChildren(QPushButton, "actionBtn")
+                    if getattr(b, "val", None) == action), None)
+        self.stage_action(self.launch_label(action), action, btn)
 
     def clean_dead_links(self, deleted_val):
         changed = False

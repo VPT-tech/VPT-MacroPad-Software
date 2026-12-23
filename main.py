@@ -1,5 +1,12 @@
 # main.py
 import sys
+
+if __name__ == "__main__" and sys.argv[1:2] == ["--file-dialog"]:
+    # Зібрана програма запускає саму себе, щоб показати вікно вибору файла в окремому процесі
+    import os
+    import file_dialog_helper
+    os._exit(file_dialog_helper.main(sys.argv[2]))
+
 sys.coinit_flags = 2
 import comtypes
 
@@ -14,6 +21,7 @@ from PySide6.QtWidgets import QApplication
 from PySide6.QtNetwork import QLocalServer, QLocalSocket
 from config import STYLESHEET, APPDATA_DIR
 from main_window import MacroPadPro
+import crash_report
 
 log = logging.getLogger("vpt")
 
@@ -87,6 +95,8 @@ if __name__ == "__main__":
 
     app.setQuitOnLastWindowClosed(False)
     app.setStyleSheet(STYLESHEET)
+
+    crash_report.log_last_crash_later(delay=5.0, hours=24)      # якщо минулого разу програма впала — через кого
 
     window = MacroPadPro()
 

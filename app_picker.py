@@ -10,9 +10,10 @@ import os
 from PySide6.QtCore import Qt, QThread, Signal, QSize, QTimer, QFileInfo, QItemSelectionModel
 from PySide6.QtGui import QCursor
 from PySide6.QtWidgets import (QDialog, QVBoxLayout, QHBoxLayout, QLabel, QLineEdit, QListWidget,
-                               QListWidgetItem, QPushButton, QFileDialog, QAbstractItemView, QFileIconProvider)
+                               QListWidgetItem, QPushButton, QAbstractItemView, QFileIconProvider)
 
 import app_catalog
+import file_dialog
 from i18n import tr, plural
 import icons
 import win_icons
@@ -71,25 +72,16 @@ def shutdown_loader(timeout_ms=3000):
         _loader.wait(timeout_ms)
 
 
-def pick_file(parent, title=None, folder=False, start_dir=None):
+def pick_file(parent, title=None):
     """Звичайний провідник Windows. Ярлики (.lnk) повертаються як є — з їхніми параметрами
     (інакше для Claude, Discord тощо зберігся б Update.exe без параметрів запуску)."""
-    title = title or tr("Виберіть файл")
-    if folder:
-        path = QFileDialog.getExistingDirectory(
-            parent, title, start_dir or _default_dir(True),
-            QFileDialog.Option.ShowDirsOnly | QFileDialog.Option.DontResolveSymlinks)
-    else:
-        path, _ = QFileDialog.getOpenFileName(
-            parent, title, start_dir or _default_dir(False),
-            tr("Програми та ярлики (*.exe *.lnk *.bat *.cmd *.appref-ms);;Усі файли (*)"),
-            options=QFileDialog.Option.DontResolveSymlinks)
-    return os.path.normpath(path) if path else ""
+    return file_dialog.open_file(
+        parent, title or tr("Виберіть файл"),
+        [(tr("Програми та ярлики"), "*.exe;*.lnk;*.bat;*.cmd;*.appref-ms"), (tr("Усі файли"), "*.*")],
+        "program", _default_dir())
 
 
-def _default_dir(folder):
-    if folder:
-        return os.path.expanduser("~")
+def _default_dir():
     for env in ("ProgramFiles", "ProgramW6432"):
         d = os.environ.get(env)
         if d and os.path.isdir(d):

@@ -177,6 +177,9 @@ class _FakePicker:
     def selected_entries(self):
         return list(self.picked)
 
+    def deleteLater(self):
+        pass
+
 
 def test_launch_tab_has_program_picker_instead_of_spotify(window):
     assert not any(getattr(b, "val", "") == "CMD:start spotify:" for b in window.all_action_btns)

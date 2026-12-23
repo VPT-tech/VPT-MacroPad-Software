@@ -165,6 +165,9 @@ def main():
     # демонстраційні дані: тексти, посилання, група, макроси
     w.add_recent("TEXT", L("З повагою, Олена", "Best regards, Olena"))
     w.add_recent("URL", "https://youtube.com")
+    projects = os.path.join(tempfile.mkdtemp(prefix="vpt_demo_"), L("Проєкти", "Projects"))
+    os.mkdir(projects)
+    w.add_recent("EXE", projects)
     for app_id, name in (("SpotifyAB.SpotifyMusic_zpdnekdrzrea0!Spotify", "Spotify"),
                          ("com.squirrel.AnthropicClaude.claude", "Claude"),
                          ("TelegramDesktop!App", "Telegram")):

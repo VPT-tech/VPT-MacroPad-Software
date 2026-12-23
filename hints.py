@@ -21,6 +21,7 @@ from PySide6.QtGui import (QPainter, QPainterPath, QPolygonF, QColor, QPen, QLin
 from PySide6 import QtGui
 from PySide6.QtWidgets import QWidget, QLabel
 
+import app_catalog
 from i18n import tr, N_
 
 ACCENT = "#00e5ff"
@@ -439,6 +440,8 @@ def action_hint(act, title="", macros_cfg=None):
         return ""
     footer = tr("Клік — вибрати · можна перетягнути на кнопку макета")
     lines = [_hint_for(act)]
+    if app_catalog.is_folder(act):
+        lines = [tr("Відкриває папку у Провіднику."), html.escape(act.split(":", 1)[1])]
     if act.startswith("TEXT:"):
         full = act.split(":", 1)[1]           # у списку й на кнопці текст скорочено — тут видно весь
         full = full if len(full) <= 400 else full[:400] + "…"

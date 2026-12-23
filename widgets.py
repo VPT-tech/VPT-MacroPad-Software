@@ -1968,24 +1968,28 @@ class MultiLaunchEditor(QFrame):
         if action == a_exe:
             self.add_programs()
         elif action == a_folder:
-            from app_picker import pick_file
-            path = pick_file(self, tr("Виберіть папку"), folder=True)
+            import file_dialog
+            path = file_dialog.open_folder(self, tr("Виберіть папку"))
             if path:
                 self.add_item(f"EXE:{path}")
         elif action == a_url:
             from PySide6.QtWidgets import QInputDialog
             text, ok = QInputDialog.getText(self, tr("Посилання"), tr("Адреса сайту або посилання (steam://, mailto: …):"))
             if ok and text.strip():
-                self.add_item(f"URL:{text.strip()}")
+                from app_catalog import action_from_text
+                self.add_item(action_from_text(text))
 
     def add_programs(self):
         """Програми зі списку встановлених (можна кілька одразу) — в кінець групи."""
         from app_picker import AppPickerDialog
         dlg = AppPickerDialog(self, multi=True, icon_provider=self.main_app.icon_provider)
-        if not dlg.exec():
+        accepted = dlg.exec()
+        picked = dlg.selected_entries()
+        dlg.deleteLater()
+        if not accepted:
             return
         labels = self.main_app.config.setdefault("LABELS", {})
-        for e in dlg.selected_entries():
+        for e in picked:
             labels[e.action] = e.name
             self.add_item(e.action, render=False)
         self.main_app.save_config()

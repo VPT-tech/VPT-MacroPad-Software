@@ -475,14 +475,17 @@ EN = {
     "Enter — додати текст у список, Shift+Enter — новий рядок": "Enter — add the text to the list, Shift+Enter — new line",
     "Додати": "Add",
     "Додати ({n})": "Add ({n})",
-    "Програми та сайти": "Apps & websites",
+    "Програми, папки та сайти": "Apps, folders & websites",
+    "Вибрати папку…": "Choose a folder…",
+    "Кнопка макропада відкриватиме цю папку у Провіднику":
+        "The macropad button will open this folder in File Explorer",
     "Вибрати програму…": "Choose an app…",
     "Усі програми з меню «Пуск» (зокрема з Microsoft Store) з пошуком. Портативну програму чи ярлик — кнопкою "
     "«Інший файл…» у вікні вибору.":
         "All apps from the Start menu (including Microsoft Store) with search. For a portable app or a shortcut "
         "use “Other file…” in the picker.",
     "Сайт: youtube.com або steam://…": "Website: youtube.com or steam://…",
-    "Збережені програми та сайти:": "Saved apps and websites:",
+    "Збережені програми, папки та сайти:": "Saved apps, folders and websites:",
     "Мульти-запуск (групи)": "Multi-launch (groups)",
     "Назва групи…": "Group name…",
     "Створити": "Create",
@@ -563,8 +566,12 @@ EN = {
 
     # ------------------------------------------------------------------ вибір програм і групи запуску
     "Виберіть файл": "Choose a file",
-    "Програми та ярлики (*.exe *.lnk *.bat *.cmd *.appref-ms);;Усі файли (*)":
-        "Apps and shortcuts (*.exe *.lnk *.bat *.cmd *.appref-ms);;All files (*)",
+    "Відкриває папку у Провіднику.": "Opens the folder in File Explorer.",
+    "Програми та ярлики": "Apps and shortcuts",
+    "Усі файли": "All files",
+    "Провідник Windows": "File Explorer",
+    "Провідник Windows несподівано закрився. Програма працює далі.\n\nВідкрити його ще раз?":
+        "File Explorer closed unexpectedly. The app keeps running.\n\nOpen it again?",
     "Вибір програми": "Choose an app",
     "Виберіть програму": "Choose an app",
     "Виберіть програму (можна кілька)": "Choose an app (or several)",
@@ -668,7 +675,7 @@ EN = {
         "The macropad restarted after a freeze (watchdog). Your settings were restored.",
     "Плату перезапущено (watchdog)": "Board restarted (watchdog)",
     "Файл прошивки": "Firmware file",
-    "Прошивка UF2 (*.uf2)": "UF2 firmware (*.uf2)",
+    "Прошивка UF2": "UF2 firmware",
     "Прошивка плати": "Firmware update",
     "Прошивка плати…": "Flashing firmware…",
     "Спершу підключіть макропад.": "Connect the macropad first.",

@@ -51,7 +51,7 @@ def _menu_returns(monkeypatch, text_part):
 
 def test_library_is_grouped_into_blocks(window):
     for title in ("Профілі", "Крутилка", "Windows", "Звук і плеєр", "youtube", "Гучність окремих програм",
-                  "Гарячі клавіші", "Швидке введення тексту", "Програми та сайти", "Мульти-запуск (групи)",
+                  "Гарячі клавіші", "Швидке введення тексту", "Програми, папки та сайти", "Мульти-запуск (групи)",
                   "Мої макроси"):
         assert title in window.action_groups, title
 
